@@ -180,8 +180,10 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         }
         ImageButton homeButton = findViewById(R.id.home_button);
         ImageButton closeButton = findViewById(R.id.toggle_split_button);
+        ImageButton refreshButton = findViewById(R.id.refresh_button);
         if (homeButton != null) homeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
         if (closeButton != null) closeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
+        if (refreshButton != null) refreshButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
         if (searchInput != null) {
             searchInput.setTextColor(onTopBar);
             searchInput.setHintTextColor(hint);
