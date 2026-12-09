@@ -5,7 +5,8 @@
     <string name="search_hint">Search…</string>
     <string name="home">Home</string>
     <string name="toggle_search">Toggle search bar</string>
-    <string name="toggle_split">Toggle split view</string>
+    <string name="toggle_split">Close app</string>
+    <string name="close_app">Close app</string>
     <string name="downloads">Downloads</string>
     <string name="no_downloads">No downloads yet</string>
 </resources>
