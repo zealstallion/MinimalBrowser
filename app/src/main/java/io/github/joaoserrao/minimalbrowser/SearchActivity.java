@@ -137,6 +137,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        setSearchBarVisible(false, false);
         handleIncomingUrl(intent);
     }
 
