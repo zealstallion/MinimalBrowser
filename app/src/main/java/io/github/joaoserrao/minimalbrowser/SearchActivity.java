@@ -115,7 +115,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         setupSplitControls();
         setupBackHandling();
 
-        handleWidgetLaunch(getIntent());
     }
 
     private void bindViews() {
@@ -138,7 +137,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (!handleIncomingUrl(intent)) handleWidgetLaunch(intent);
+        handleIncomingUrl(intent);
     }
 
     /**
@@ -160,13 +159,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         if (activeWebView == null) return false;
         activeWebView.loadUrl(uri.toString());
         return true;
-    }
-
-    private void handleWidgetLaunch(Intent intent) {
-        if (intent == null || !intent.getBooleanExtra(EXTRA_FROM_WIDGET, false)) return;
-
-        setSearchBarVisible(true, false);
-        focusSearchInput();
     }
 
     // ------------------- SEARCH -------------------
