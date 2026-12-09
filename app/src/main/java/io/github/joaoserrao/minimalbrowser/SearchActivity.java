@@ -754,8 +754,15 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     /** Shows the page URL (or a DuckDuckGo query) unless the user is typing. */
     private void updateOmnibox(WebView view, String url) {
-        if (view != activeWebView || searchInput.hasFocus()) return;
-        searchInput.setText(UrlUtil.displayTextForUrl(url));
+        if (view != activeWebView) return;
+        if (!searchInput.hasFocus()) searchInput.setText(UrlUtil.displayTextForUrl(url));
+        if (titleView != null) {
+            String pageTitle = view.getTitle();
+            String host = url == null ? null : Uri.parse(url).getHost();
+            titleView.setText(pageTitle != null && !pageTitle.trim().isEmpty()
+                    ? pageTitle.trim()
+                    : (host != null && !host.isEmpty() ? host : getString(R.string.app_name)));
+        }
     }
 
     /** Refreshes the address bar to reflect the current active view. */
