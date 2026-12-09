@@ -58,6 +58,8 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     private ImageButton toggleSearchButton;
     private LinearLayout searchContainer;
     private ProgressBar progressBar;
+    private View topBar;
+    private android.widget.TextView titleView;
     private FrameLayout webArea;
     private FrameLayout leftContainer;
     private FrameLayout rightContainer;
@@ -101,6 +103,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         setContentView(R.layout.activity_search);
 
         bindViews();
+        applyThemeColors();
         SystemUi.hideBars(this);
         applyKeyboardResizeWorkaround();
 
@@ -123,6 +126,8 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         searchContainer = findViewById(R.id.searchContainer);
         toggleSearchButton = findViewById(R.id.toggle_search_button);
         progressBar = findViewById(R.id.progress_bar);
+        topBar = findViewById(R.id.top_bar);
+        titleView = findViewById(R.id.title);
         webArea = findViewById(R.id.web_area);
         splitContainer = findViewById(R.id.web_split_container);
         leftContainer = findViewById(R.id.web_container_left);
@@ -160,6 +165,35 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         if (activeWebView == null) return false;
         activeWebView.loadUrl(uri.toString());
         return true;
+    }
+
+    /** Re-apply resource-backed chrome colors when Android switches day/night mode. */
+    private void applyThemeColors() {
+        int background = getResources().getColor(R.color.background, getTheme());
+        int topBarColor = getResources().getColor(R.color.top_bar, getTheme());
+        int onTopBar = getResources().getColor(R.color.on_top_bar, getTheme());
+        int hint = getResources().getColor(R.color.hint, getTheme());
+        int accent = getResources().getColor(R.color.accent, getTheme());
+
+        if (rootView != null) rootView.setBackgroundColor(background);
+        if (topBar != null) topBar.setBackgroundColor(topBarColor);
+        if (titleView != null) titleView.setTextColor(onTopBar);
+        if (toggleSearchButton != null) toggleSearchButton.setImageTintList(
+                android.content.res.ColorStateList.valueOf(onTopBar));
+        ImageButton homeButton = findViewById(R.id.home_button);
+        ImageButton splitButton = findViewById(R.id.toggle_split_button);
+        ImageButton searchButton = findViewById(R.id.search_button);
+        if (homeButton != null) homeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
+        if (splitButton != null) splitButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
+        if (searchButton != null) searchButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
+        if (searchInput != null) {
+            searchInput.setTextColor(onTopBar);
+            searchInput.setHintTextColor(hint);
+        }
+        if (progressBar != null) progressBar.setProgressTintList(
+                android.content.res.ColorStateList.valueOf(accent));
+        getWindow().setStatusBarColor(background);
+        getWindow().setNavigationBarColor(background);
     }
 
     // ------------------- SEARCH -------------------
@@ -621,6 +655,19 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     @Override
     public void onUrlChanged(WebView view, String url) {
         updateOmnibox(view, url);
+        if (view == activeWebView && titleView != null) {
+            Uri uri = Uri.parse(url);
+            String host = uri.getHost();
+            if (host != null && !host.isEmpty()) titleView.setText(host);
+        }
+    }
+
+    @Override
+    public void onTitleChanged(WebView view, String title) {
+        if (view == activeWebView && titleView != null
+                && title != null && !title.trim().isEmpty()) {
+            titleView.setText(title.trim());
+        }
     }
 
     @Override
@@ -788,6 +835,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        applyThemeColors();
         adjustSplitLayoutWithSavedWeights(newConfig.orientation);
         SystemUi.hideBars(this);
     }
