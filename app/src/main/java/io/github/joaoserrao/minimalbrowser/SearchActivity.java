@@ -1,8 +1,5 @@
 package io.github.joaoserrao.minimalbrowser;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
@@ -14,7 +11,6 @@ import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.ValueCallback;
@@ -57,11 +53,9 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     private WebView activeWebView;
 
     private EditText searchInput;
-    private ImageButton toggleSearchButton;
     private LinearLayout searchContainer;
     private ProgressBar progressBar;
     private View topBar;
-    private android.widget.TextView titleView;
     private FrameLayout webArea;
     private FrameLayout leftContainer;
     private FrameLayout rightContainer;
@@ -91,8 +85,9 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     private float savedRightWeight = 0.5f;
 
     private View rootView;
-    private ViewTreeObserver.OnGlobalLayoutListener keyboardListener;
-    private int lastKeyboardInset = -1;
+    private int statusBarInset;
+    private int navigationBarInset;
+    private int imeInset;
 
     private GestureDetector searchSwipeDetector;
     private boolean isNtp = false;
@@ -108,7 +103,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         bindViews();
         applyThemeColors();
         SystemUi.showBars(this);
-        applyKeyboardResizeWorkaround();
+        applyWindowInsets();
 
         mainWebView = WebViewHolder.create(this, this);
         attachWebView(leftContainer, mainWebView);
@@ -117,7 +112,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         if (!handleIncomingUrl(getIntent())) loadHomePage();
 
         setupSearch();
-        setupSearchBarToggle();
         setupSplitControls();
         setupBackHandling();
 
@@ -127,10 +121,8 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         rootView = findViewById(R.id.root_layout);
         searchInput = findViewById(R.id.search_input);
         searchContainer = findViewById(R.id.searchContainer);
-        toggleSearchButton = findViewById(R.id.toggle_search_button);
         progressBar = findViewById(R.id.progress_bar);
         topBar = findViewById(R.id.top_bar);
-        titleView = findViewById(R.id.title);
         webArea = findViewById(R.id.web_area);
         splitContainer = findViewById(R.id.web_split_container);
         leftContainer = findViewById(R.id.web_container_left);
@@ -145,7 +137,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        setSearchBarVisible(false, false);
+        hideKeyboard();
         handleIncomingUrl(intent);
     }
 
@@ -182,17 +174,10 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
         if (rootView != null) rootView.setBackgroundColor(background);
         if (topBar != null) topBar.setBackgroundColor(topBarColor);
-        if (titleView != null) titleView.setTextColor(onTopBar);
-        if (toggleSearchButton != null) toggleSearchButton.setImageTintList(
-                android.content.res.ColorStateList.valueOf(onTopBar));
         ImageButton homeButton = findViewById(R.id.home_button);
-        ImageButton settingsButton = findViewById(R.id.settings_button);
-        ImageButton splitButton = findViewById(R.id.toggle_split_button);
-        ImageButton searchButton = findViewById(R.id.search_button);
+        ImageButton closeButton = findViewById(R.id.toggle_split_button);
         if (homeButton != null) homeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
-        if (settingsButton != null) settingsButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
-        if (splitButton != null) splitButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
-        if (searchButton != null) searchButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
+        if (closeButton != null) closeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
         if (searchInput != null) {
             searchInput.setTextColor(onTopBar);
             searchInput.setHintTextColor(hint);
@@ -210,12 +195,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     // ------------------- SEARCH -------------------
 
     private void setupSearch() {
-        ImageButton searchButton = findViewById(R.id.search_button);
         ImageButton homeButton = findViewById(R.id.home_button);
-        ImageButton settingsButton = findViewById(R.id.settings_button);
-
-        searchButton.setOnClickListener(v -> performSearch());
-        settingsButton.setOnClickListener(v -> showHomeSettings());
 
         searchInput.setOnEditorActionListener((v, actionId, event) -> {
             // Without this guard the listener also fires for
@@ -300,14 +280,8 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
                 + "body{display:flex;align-items:center;justify-content:center;font-family:Roboto,'Arial',sans-serif;}"
                 + "main{font-size:24px;font-weight:500;letter-spacing:-.4px;}</style></head>"
                 + "<body><main>Minimal Browser</main></body></html>";
-        titleView.setText(R.string.app_name);
         searchInput.setText("");
         activeWebView.loadDataWithBaseURL(NTP_BASE_URL, html, "text/html", "UTF-8", null);
-        if (searchContainer.getVisibility() != View.VISIBLE) {
-            searchContainer.setVisibility(View.VISIBLE);
-            setSearchBarHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-        toggleSearchButton.setImageResource(R.drawable.ic_arrow_up);
     }
 
     private boolean isNightMode() {
@@ -362,76 +336,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         activeWebView.loadUrl(url);
     }
 
-    // ------------------- SEARCH BAR TOGGLE -------------------
-
-    private void setupSearchBarToggle() {
-        toggleSearchButton.setOnClickListener(v ->
-                setSearchBarVisible(searchContainer.getVisibility() != View.VISIBLE, true));
-    }
-
-    private void setSearchBarVisible(boolean visible, boolean animate) {
-        boolean alreadyVisible = searchContainer.getVisibility() == View.VISIBLE;
-        if (visible == alreadyVisible && searchContainer.getLayoutParams().height
-                == ViewGroup.LayoutParams.WRAP_CONTENT) {
-            if (visible) focusSearchInput();
-            return;
-        }
-
-        toggleSearchButton.setImageResource(
-                visible ? R.drawable.ic_arrow_up : R.drawable.ic_arrow_down);
-
-        if (!animate) {
-            setSearchBarHeight(visible ? ViewGroup.LayoutParams.WRAP_CONTENT : 0);
-            searchContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
-            if (visible) focusSearchInput();
-            return;
-        }
-
-        if (visible) {
-            searchContainer.setVisibility(View.VISIBLE);
-            animateSearchBar(0, measureSearchBarHeight(), true);
-            focusSearchInput();
-        } else {
-            hideKeyboard();
-            animateSearchBar(searchContainer.getHeight(), 0, false);
-        }
-    }
-
-    /**
-     * The old code animated to a hardcoded 48dp, which ignored the container's
-     * 8dp padding and clipped the field, and it left the height pinned to that
-     * pixel value forever instead of restoring WRAP_CONTENT.
-     */
-    private int measureSearchBarHeight() {
-        int width = ((View) searchContainer.getParent()).getWidth();
-        searchContainer.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        return searchContainer.getMeasuredHeight();
-    }
-
-    private void animateSearchBar(int from, int to, boolean showing) {
-        ValueAnimator animator = ValueAnimator.ofInt(from, to);
-        animator.setDuration(ANIM_MS);
-        animator.addUpdateListener(a -> setSearchBarHeight((int) a.getAnimatedValue()));
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                if (showing) {
-                    setSearchBarHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
-                } else {
-                    searchContainer.setVisibility(View.GONE);
-                }
-            }
-        });
-        animator.start();
-    }
-
-    private void setSearchBarHeight(int height) {
-        ViewGroup.LayoutParams lp = searchContainer.getLayoutParams();
-        lp.height = height;
-        searchContainer.setLayoutParams(lp);
-    }
+    // The address field remains visible; tapping it opens the keyboard.
 
     private void focusSearchInput() {
         searchInput.post(() -> {
@@ -467,28 +372,25 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         }
     }
 
-    /**
-     * Immersive mode and adjustResize do not cooperate, so the keyboard height
-     * is applied as bottom padding by hand.
-     *
-     * The listener is now retained so it can be unregistered, and padding is
-     * only written when the value actually changes — setting it unconditionally
-     * from inside a layout pass re-triggers layout.
-     */
-    private void applyKeyboardResizeWorkaround() {
-        keyboardListener = () -> {
-            Rect r = new Rect();
-            rootView.getWindowVisibleDisplayFrame(r);
-            int screenHeight = rootView.getRootView().getHeight();
-            int keypadHeight = screenHeight - r.bottom;
-            int inset = (keypadHeight > screenHeight * 0.15) ? keypadHeight : 0;
-
-            if (inset != lastKeyboardInset) {
-                lastKeyboardInset = inset;
-                rootView.setPadding(0, 0, 0, inset);
-            }
-        };
-        rootView.getViewTreeObserver().addOnGlobalLayoutListener(keyboardListener);
+    /** Apply status, navigation and keyboard insets explicitly in edge-to-edge mode. */
+    private void applyWindowInsets() {
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootView, (view, insets) -> {
+            androidx.core.graphics.Insets status = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.statusBars()
+                            | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            androidx.core.graphics.Insets navigation = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.navigationBars());
+            androidx.core.graphics.Insets ime = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.ime());
+            statusBarInset = status.top;
+            navigationBarInset = navigation.bottom;
+            imeInset = ime.bottom;
+            rootView.setPadding(status.left, statusBarInset, status.right,
+                    Math.max(navigationBarInset, imeInset));
+            return insets;
+        });
+        androidx.core.view.ViewCompat.requestApplyInsets(rootView);
     }
 
     // ------------------- SPLIT WEBVIEW HANDLING -------------------
@@ -729,16 +631,11 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         updateOmnibox(view, url);
         if (view == activeWebView) {
             isNtp = url != null && url.startsWith(NTP_BASE_URL);
-            if (isNtp && titleView != null) titleView.setText(R.string.app_name);
         }
     }
 
     @Override
     public void onTitleChanged(WebView view, String title) {
-        if (view == activeWebView && titleView != null) {
-            titleView.setText(isNtp || title == null || title.trim().isEmpty()
-                    ? getString(R.string.app_name) : title.trim());
-        }
     }
 
     @Override
@@ -861,11 +758,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         if (!searchInput.hasFocus()) {
             searchInput.setText(isNtp ? "" : UrlUtil.displayTextForUrl(url));
         }
-        if (titleView != null) {
-            String pageTitle = view.getTitle();
-            titleView.setText(isNtp || pageTitle == null || pageTitle.trim().isEmpty()
-                    ? getString(R.string.app_name) : pageTitle.trim());
-        }
     }
 
     /** Refreshes the address bar to reflect the current active view. */
@@ -889,9 +781,8 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         // Unwind UI state before touching history or leaving the app.
         if (isResizing) {
             exitResizeMode();
-        } else if (searchContainer.getVisibility() == View.VISIBLE
-                && searchInput.hasFocus()) {
-            setSearchBarVisible(false, true);
+        } else if (searchInput.hasFocus()) {
+            hideKeyboard();
         } else if (activeWebView != null && activeWebView.canGoBack()) {
             activeWebView.goBack();
         } else if (isSplit) {
@@ -921,10 +812,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     @Override
     protected void onDestroy() {
-        if (rootView != null && keyboardListener != null) {
-            rootView.getViewTreeObserver().removeOnGlobalLayoutListener(keyboardListener);
-            keyboardListener = null;
-        }
         destroyWebView(mainWebView);
         destroyWebView(secondaryWebView);
         mainWebView = null;
