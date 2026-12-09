@@ -114,7 +114,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         attachWebView(leftContainer, mainWebView);
         activeWebView = mainWebView;
         setupWebViewTouchListener(mainWebView);
-        if (!handleIncomingUrl(getIntent())) loadNtp();
+        if (!handleIncomingUrl(getIntent())) loadHomePage();
 
         setupSearch();
         setupSearchBarToggle();
