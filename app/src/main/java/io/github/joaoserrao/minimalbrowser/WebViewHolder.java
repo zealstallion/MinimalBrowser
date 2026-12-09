@@ -40,6 +40,9 @@ public class WebViewHolder {
         /** The given view navigated to a new URL. */
         void onUrlChanged(WebView view, String url);
 
+        /** The active page supplied its document title. */
+        void onTitleChanged(WebView view, String title);
+
         /** The given view finished loading a page. */
         void onPageLoaded(WebView view, String url);
 
@@ -273,6 +276,11 @@ public class WebViewHolder {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 if (host != null) host.onProgress(view, newProgress);
+            }
+
+            @Override
+            public void onReceivedTitle(WebView view, String title) {
+                if (host != null && title != null) host.onTitleChanged(view, title);
             }
 
             @Override
