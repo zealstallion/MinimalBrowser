@@ -25,10 +25,12 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 
@@ -184,9 +186,11 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         if (toggleSearchButton != null) toggleSearchButton.setImageTintList(
                 android.content.res.ColorStateList.valueOf(onTopBar));
         ImageButton homeButton = findViewById(R.id.home_button);
+        ImageButton settingsButton = findViewById(R.id.settings_button);
         ImageButton splitButton = findViewById(R.id.toggle_split_button);
         ImageButton searchButton = findViewById(R.id.search_button);
         if (homeButton != null) homeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
+        if (settingsButton != null) settingsButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
         if (splitButton != null) splitButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
         if (searchButton != null) searchButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
         if (searchInput != null) {
@@ -208,8 +212,10 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     private void setupSearch() {
         ImageButton searchButton = findViewById(R.id.search_button);
         ImageButton homeButton = findViewById(R.id.home_button);
+        ImageButton settingsButton = findViewById(R.id.settings_button);
 
         searchButton.setOnClickListener(v -> performSearch());
+        settingsButton.setOnClickListener(v -> showHomeSettings());
 
         searchInput.setOnEditorActionListener((v, actionId, event) -> {
             // Without this guard the listener also fires for
@@ -227,10 +233,60 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         homeButton.setOnClickListener(v -> {
             searchInput.setText("");
             hideKeyboard();
-            loadNtp();
+            loadHomePage();
         });
 
         setupSearchBarSwipe();
+    }
+
+    private void loadHomePage() {
+        if (activeWebView == null) return;
+        String customHome = getSharedPreferences("browser_settings", MODE_PRIVATE)
+                .getString("home_url", "").trim();
+        if (customHome.isEmpty()) {
+            loadNtp();
+        } else {
+            isNtp = false;
+            activeWebView.loadUrl(customHome);
+        }
+    }
+
+    private void showHomeSettings() {
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        field.setHint("https://example.com");
+        String current = getSharedPreferences("browser_settings", MODE_PRIVATE)
+                .getString("home_url", "");
+        field.setText(current);
+        field.setSelection(field.length());
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.homepage_settings)
+                .setMessage(R.string.homepage_settings_message)
+                .setView(field)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(R.string.reset, (d, which) -> {
+                    getSharedPreferences("browser_settings", MODE_PRIVATE).edit()
+                            .remove("home_url").apply();
+                    Toast.makeText(this, R.string.homepage_reset, Toast.LENGTH_SHORT).show();
+                })
+                .setPositiveButton(android.R.string.ok, null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String value = field.getText().toString().trim();
+                    String normalized = value.isEmpty() ? "" : UrlUtil.normalizeToUrl(value);
+                    if (!value.isEmpty() && normalized == null) {
+                        field.setError(getString(R.string.invalid_homepage));
+                        return;
+                    }
+                    getSharedPreferences("browser_settings", MODE_PRIVATE).edit()
+                            .putString("home_url", normalized).apply();
+                    dialog.dismiss();
+                }));
+        dialog.show();
     }
 
     private void loadNtp() {
