@@ -35,6 +35,11 @@
         </activity>
 
         <activity
+            android:name=".SettingsActivity"
+            android:label="@string/settings"
+            android:exported="false" />
+
+        <activity
             android:name=".DownloadsActivity"
             android:label="@string/downloads"
             android:exported="false" />

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.GestureDetector;
@@ -31,7 +32,7 @@ import androidx.appcompat.app.AppCompatActivity;
 public class SearchActivity extends AppCompatActivity implements WebViewHolder.Host {
 
     private static final String NTP_BASE_URL = "https://minimal.browser/";
-    private static final String SEARCH_URL = "https://duckduckgo.com/?q=%s&kp=-2&ka=-1";
+
     private static final String SECONDARY_HOME_URL = "https://claude.ai/";
 
     private static final String EXTRA_FROM_WIDGET = "fromWidget";
@@ -102,6 +103,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         applyWindowInsets();
 
         mainWebView = WebViewHolder.create(this, this);
+        WebViewHolder.applyTheme(mainWebView, isNightMode());
         attachWebView(leftContainer, mainWebView);
         activeWebView = mainWebView;
         setupWebViewTouchListener(mainWebView);
@@ -167,6 +169,15 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         boolean night = isNightMode();
 
         if (rootView != null) rootView.setBackgroundColor(background);
+        View pill = findViewById(R.id.top_bar);
+        if (pill != null) {
+            GradientDrawable pillBackground = new GradientDrawable();
+            pillBackground.setShape(GradientDrawable.RECTANGLE);
+            pillBackground.setColor(getResources().getColor(R.color.top_bar, getTheme()));
+            pillBackground.setCornerRadius(dpToPx(32));
+            pillBackground.setStroke(dpToPx(1), night ? 0x33FFFFFF : 0x1F000000);
+            pill.setBackground(pillBackground);
+        }
         ImageButton homeButton = findViewById(R.id.home_button);
         ImageButton closeButton = findViewById(R.id.toggle_split_button);
         if (homeButton != null) homeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
@@ -207,6 +218,17 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
             searchInput.setText("");
             hideKeyboard();
             loadHomePage();
+        });
+        homeButton.setOnLongClickListener(v -> {
+            hideKeyboard();
+            startActivity(new Intent(this, SettingsActivity.class));
+            return true;
+        });
+
+        ImageButton refreshButton = findViewById(R.id.refresh_button);
+        refreshButton.setOnClickListener(v -> {
+            hideKeyboard();
+            if (activeWebView != null) activeWebView.reload();
         });
 
         setupSearchBarSwipe();
@@ -279,9 +301,28 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         if (url == null) {
             // Uri.encode, not a manual space swap: a query containing &, #, + or
             // % used to produce a broken or truncated URL.
-            url = String.format(SEARCH_URL, Uri.encode(input));
+            url = buildSearchUrl(input);
         }
         activeWebView.loadUrl(url);
+    }
+
+    private String buildSearchUrl(String query) {
+        String encoded = Uri.encode(query);
+        String engine = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
+                .getString(SettingsActivity.KEY_SEARCH_ENGINE, "duckduckgo");
+        switch (engine) {
+            case "google":
+                return "https://www.google.com/search?q=" + encoded;
+            case "bing":
+                return "https://www.bing.com/search?q=" + encoded;
+            case "brave":
+                return "https://search.brave.com/search?q=" + encoded;
+            case "startpage":
+                return "https://www.startpage.com/sp/search?query=" + encoded;
+            case "duckduckgo":
+            default:
+                return "https://duckduckgo.com/?q=" + encoded + "&kp=-2&ka=-1";
+        }
     }
 
     // The address field remains visible; tapping it opens the keyboard.
@@ -403,6 +444,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         if (secondaryWebView != null) return;
 
         secondaryWebView = WebViewHolder.create(this, this);
+        WebViewHolder.applyTheme(secondaryWebView, isNightMode());
         setupWebViewTouchListener(secondaryWebView);
         secondaryWebView.loadUrl(SECONDARY_HOME_URL);
         savedLeftWeight = 0.5f;
@@ -773,6 +815,8 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         applyThemeColors();
+        if (mainWebView != null) WebViewHolder.applyTheme(mainWebView, isNightMode());
+        if (secondaryWebView != null) WebViewHolder.applyTheme(secondaryWebView, isNightMode());
         adjustSplitLayoutWithSavedWeights(newConfig.orientation);
         SystemUi.showBars(this);
         if (isNtp) loadNtp();

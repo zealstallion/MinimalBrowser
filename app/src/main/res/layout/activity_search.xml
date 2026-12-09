@@ -104,6 +104,16 @@
             </LinearLayout>
 
             <ImageButton
+                android:id="@+id/refresh_button"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/refresh"
+                android:padding="11dp"
+                android:src="@drawable/ic_refresh"
+                app:tint="@color/on_top_bar" />
+
+            <ImageButton
                 android:id="@+id/toggle_split_button"
                 android:layout_width="44dp"
                 android:layout_height="44dp"

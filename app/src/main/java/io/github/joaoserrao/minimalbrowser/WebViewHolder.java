@@ -2,6 +2,7 @@ package io.github.joaoserrao.minimalbrowser;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.os.Build;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.net.Uri;
@@ -114,6 +115,21 @@ public class WebViewHolder {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    /** Update WebView dark rendering when the app's day/night configuration changes. */
+    public static void applyTheme(WebView webView, boolean dark) {
+        if (webView == null) return;
+        WebSettings settings = webView.getSettings();
+        if (Build.VERSION.SDK_INT >= 33) {
+            // WebView follows the app's light/dark theme and uses the page's
+            // prefers-color-scheme support, with algorithmic darkening as fallback.
+            settings.setAlgorithmicDarkeningAllowed(true);
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            settings.setForceDark(dark
+                    ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
+        }
+        webView.invalidate();
+    }
+
     public static void applySettings(Activity activity, WebView wv, Host host) {
         WebSettings settings = wv.getSettings();
         // A real Chrome-mobile UA (no "wv"/"MinimalBrowser" token). Presenting
