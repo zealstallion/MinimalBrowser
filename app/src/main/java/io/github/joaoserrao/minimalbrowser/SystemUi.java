@@ -11,6 +11,11 @@ import androidx.core.view.WindowInsetsControllerCompat;
 final class SystemUi {
     private SystemUi() { }
 
+    static void hideBars(Activity activity) {
+        // Browser chrome stays visible; legacy callers must not hide system bars.
+        showBars(activity);
+    }
+
     static void showBars(Activity activity) {
         Window window = activity.getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, true);
