@@ -21,12 +21,10 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 
@@ -38,7 +36,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     private static final String EXTRA_FROM_WIDGET = "fromWidget";
     private static final int DOUBLE_TAP_MS = 300;
-    private static final long ANIM_MS = 250;
     private static final float MIN_PANE_FRACTION = 0.1f;
 
     /**
@@ -55,7 +52,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     private EditText searchInput;
     private LinearLayout searchContainer;
     private ProgressBar progressBar;
-    private View topBar;
     private FrameLayout webArea;
     private FrameLayout leftContainer;
     private FrameLayout rightContainer;
@@ -122,7 +118,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         searchInput = findViewById(R.id.search_input);
         searchContainer = findViewById(R.id.searchContainer);
         progressBar = findViewById(R.id.progress_bar);
-        topBar = findViewById(R.id.top_bar);
         webArea = findViewById(R.id.web_area);
         splitContainer = findViewById(R.id.web_split_container);
         leftContainer = findViewById(R.id.web_container_left);
@@ -166,14 +161,12 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     /** Re-apply resource-backed chrome colors when Android switches day/night mode. */
     private void applyThemeColors() {
         int background = getResources().getColor(R.color.background, getTheme());
-        int topBarColor = getResources().getColor(R.color.top_bar, getTheme());
         int onTopBar = getResources().getColor(R.color.on_top_bar, getTheme());
         int hint = getResources().getColor(R.color.hint, getTheme());
         int accent = getResources().getColor(R.color.accent, getTheme());
         boolean night = isNightMode();
 
         if (rootView != null) rootView.setBackgroundColor(background);
-        if (topBar != null) topBar.setBackgroundColor(topBarColor);
         ImageButton homeButton = findViewById(R.id.home_button);
         ImageButton closeButton = findViewById(R.id.toggle_split_button);
         if (homeButton != null) homeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
@@ -221,52 +214,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     private void loadHomePage() {
         if (activeWebView == null) return;
-        String customHome = getSharedPreferences("browser_settings", MODE_PRIVATE)
-                .getString("home_url", "").trim();
-        if (customHome.isEmpty()) {
-            loadNtp();
-        } else {
-            isNtp = false;
-            activeWebView.loadUrl(customHome);
-        }
-    }
-
-    private void showHomeSettings() {
-        EditText field = new EditText(this);
-        field.setSingleLine(true);
-        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        field.setHint("https://example.com");
-        String current = getSharedPreferences("browser_settings", MODE_PRIVATE)
-                .getString("home_url", "");
-        field.setText(current);
-        field.setSelection(field.length());
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.homepage_settings)
-                .setMessage(R.string.homepage_settings_message)
-                .setView(field)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton(R.string.reset, (d, which) -> {
-                    getSharedPreferences("browser_settings", MODE_PRIVATE).edit()
-                            .remove("home_url").apply();
-                    Toast.makeText(this, R.string.homepage_reset, Toast.LENGTH_SHORT).show();
-                })
-                .setPositiveButton(android.R.string.ok, null)
-                .create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(v -> {
-                    String value = field.getText().toString().trim();
-                    String normalized = value.isEmpty() ? "" : UrlUtil.normalizeToUrl(value);
-                    if (!value.isEmpty() && normalized == null) {
-                        field.setError(getString(R.string.invalid_homepage));
-                        return;
-                    }
-                    getSharedPreferences("browser_settings", MODE_PRIVATE).edit()
-                            .putString("home_url", normalized).apply();
-                    dialog.dismiss();
-                }));
-        dialog.show();
+        loadNtp();
     }
 
     private void loadNtp() {
@@ -337,14 +285,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     }
 
     // The address field remains visible; tapping it opens the keyboard.
-
-    private void focusSearchInput() {
-        searchInput.post(() -> {
-            searchInput.requestFocus();
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) imm.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
-        });
-    }
 
     // ------------------- KEYBOARD HANDLING -------------------
 
