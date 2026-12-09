@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Material 3 dark palette: deep neutral canvas and tonal header surface. -->
-    <color name="background">#121318</color>
-    <color name="top_bar">#2B2635</color>
-    <color name="on_top_bar">#EADDFF</color>
-    <color name="hint">#CAC4D0</color>
-    <color name="accent">#D0BCFF</color>
+    <color name="background">#000000</color>
+    <color name="top_bar">#000000</color>
+    <color name="on_top_bar">#FFFFFF</color>
+    <color name="hint">#FFFFFF</color>
+    <color name="accent">#FFFFFF</color>
     <color name="white">#FFFFFFFF</color>
     <color name="black">#FF000000</color>
 </resources>
