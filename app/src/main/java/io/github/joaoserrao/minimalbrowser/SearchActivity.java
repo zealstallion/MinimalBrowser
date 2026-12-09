@@ -187,8 +187,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         ImageButton homeButton = findViewById(R.id.home_button);
         ImageButton closeButton = findViewById(R.id.toggle_split_button);
         ImageButton refreshButton = findViewById(R.id.refresh_button);
-        TextView menuButton = findViewById(R.id.page_menu_button);
-        menuButton.setOnClickListener(v -> showPageMenu(menuButton));
         if (homeButton != null) homeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
         if (closeButton != null) closeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
         if (refreshButton != null) refreshButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
@@ -241,6 +239,12 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         refreshButton.setOnClickListener(v -> {
             hideKeyboard();
             if (activeWebView != null) activeWebView.reload();
+        });
+
+        TextView menuButton = findViewById(R.id.page_menu_button);
+        menuButton.setOnClickListener(v -> {
+            hideKeyboard();
+            showPageMenu(menuButton);
         });
 
         setupSearchBarSwipe();
