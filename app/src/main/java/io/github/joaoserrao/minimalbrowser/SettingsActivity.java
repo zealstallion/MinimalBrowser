@@ -1,6 +1,9 @@
 package io.github.joaoserrao.minimalbrowser;
 
 import android.os.Bundle;
+import android.webkit.CookieManager;
+import android.widget.Button;
+import android.widget.Toast;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
@@ -80,6 +83,36 @@ public class SettingsActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         spinnerParams.topMargin = dp(8);
         root.addView(engineSpinner, spinnerParams);
+
+        TextView cookiesLabel = new TextView(this);
+        cookiesLabel.setText("Privacy");
+        cookiesLabel.setTextSize(14);
+        cookiesLabel.setTextColor(getResources().getColor(R.color.on_top_bar, getTheme()));
+        LinearLayout.LayoutParams cookiesLabelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cookiesLabelParams.topMargin = dp(32);
+        root.addView(cookiesLabel, cookiesLabelParams);
+
+        Button clearCookiesButton = new Button(this);
+        clearCookiesButton.setText("Clear cookies");
+        clearCookiesButton.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Clear cookies?")
+                .setMessage("This removes saved website cookies, including sign-in sessions. You may be signed out of websites.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Clear", (dialog, which) -> {
+                    CookieManager cookieManager = CookieManager.getInstance();
+                    cookieManager.removeAllCookies(removed -> {
+                        cookieManager.flush();
+                        runOnUiThread(() -> Toast.makeText(this,
+                                removed ? "Cookies cleared" : "No cookies were found",
+                                Toast.LENGTH_SHORT).show());
+                    });
+                })
+                .show());
+        LinearLayout.LayoutParams clearCookiesParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clearCookiesParams.topMargin = dp(8);
+        root.addView(clearCookiesButton, clearCookiesParams);
 
         setContentView(root);
         getWindow().setStatusBarColor(getResources().getColor(R.color.background, getTheme()));
