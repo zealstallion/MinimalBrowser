@@ -2,6 +2,8 @@ package io.github.joaoserrao.minimalbrowser;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Rect;
@@ -12,6 +14,7 @@ import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.MenuItem;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.ValueCallback;
@@ -22,6 +25,9 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.PopupMenu;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
@@ -181,9 +187,13 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         ImageButton homeButton = findViewById(R.id.home_button);
         ImageButton closeButton = findViewById(R.id.toggle_split_button);
         ImageButton refreshButton = findViewById(R.id.refresh_button);
+        TextView menuButton = findViewById(R.id.page_menu_button);
+        menuButton.setOnClickListener(v -> showPageMenu(menuButton));
         if (homeButton != null) homeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
         if (closeButton != null) closeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
         if (refreshButton != null) refreshButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
+        TextView menuButton = findViewById(R.id.page_menu_button);
+        if (menuButton != null) menuButton.setTextColor(onTopBar);
         if (searchInput != null) {
             searchInput.setTextColor(onTopBar);
             searchInput.setHintTextColor(hint);
@@ -234,6 +244,99 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         });
 
         setupSearchBarSwipe();
+    }
+
+    private void showPageMenu(View anchor) {
+        if (activeWebView == null) return;
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add("Share page").setOnMenuItemClickListener(item -> {
+            shareText(activeWebView.getUrl(), "Share page");
+            return true;
+        });
+        menu.getMenu().add("Copy page link").setOnMenuItemClickListener(item -> {
+            copyText(activeWebView.getUrl(), "Page link copied");
+            return true;
+        });
+        menu.getMenu().add("Open in browser").setOnMenuItemClickListener(item -> {
+            openInExternalBrowser(activeWebView.getUrl());
+            return true;
+        });
+        menu.getMenu().add("Find in page").setOnMenuItemClickListener(item -> {
+            showFindDialog();
+            return true;
+        });
+        menu.getMenu().add("Reload").setOnMenuItemClickListener(item -> {
+            activeWebView.reload();
+            return true;
+        });
+        menu.show();
+    }
+
+    private void showFindDialog() {
+        if (activeWebView == null) return;
+        EditText query = new EditText(this);
+        query.setSingleLine(true);
+        query.setHint("Find on this page");
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Find in page")
+                .setView(query)
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> {
+                    if (activeWebView != null) activeWebView.clearMatches();
+                })
+                .setPositiveButton("Find", (dialog, which) -> {
+                    String text = query.getText().toString().trim();
+                    if (!text.isEmpty() && activeWebView != null) {
+                        activeWebView.findAllAsync(text);
+                    }
+                })
+                .show();
+    }
+
+    private void showLinkMenu(WebView webView, String url) {
+        PopupMenu menu = new PopupMenu(this, webView);
+        menu.getMenu().add("Open link").setOnMenuItemClickListener(item -> {
+            webView.loadUrl(url);
+            return true;
+        });
+        menu.getMenu().add("Open in browser").setOnMenuItemClickListener(item -> {
+            openInExternalBrowser(url);
+            return true;
+        });
+        menu.getMenu().add("Copy link address").setOnMenuItemClickListener(item -> {
+            copyText(url, "Link copied");
+            return true;
+        });
+        menu.getMenu().add("Share link").setOnMenuItemClickListener(item -> {
+            shareText(url, "Share link");
+            return true;
+        });
+        menu.show();
+    }
+
+    private void copyText(String value, String message) {
+        if (value == null || value.trim().isEmpty()) return;
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText("URL", value));
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void shareText(String value, String chooserTitle) {
+        if (value == null || value.trim().isEmpty()) return;
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TEXT, value);
+        startActivity(Intent.createChooser(intent, chooserTitle));
+    }
+
+    private void openInExternalBrowser(String url) {
+        if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) return;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void loadHomePage() {
@@ -455,6 +558,18 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     @SuppressLint("ClickableViewAccessibility")
     private void setupWebViewTouchListener(WebView webView) {
+        webView.setOnLongClickListener(v -> {
+            WebView.HitTestResult hit = webView.getHitTestResult();
+            if (hit == null) return false;
+            int type = hit.getType();
+            String link = hit.getExtra();
+            if (link == null || (type != WebView.HitTestResult.SRC_ANCHOR_TYPE
+                    && type != WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)) {
+                return false;
+            }
+            showLinkMenu(webView, link);
+            return true;
+        });
         webView.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 if (activeWebView != webView) {
