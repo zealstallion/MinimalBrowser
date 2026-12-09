@@ -108,7 +108,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         attachWebView(leftContainer, mainWebView);
         activeWebView = mainWebView;
         setupWebViewTouchListener(mainWebView);
-        mainWebView.loadUrl(HOME_URL);
+        if (!handleIncomingUrl(getIntent())) mainWebView.loadUrl(HOME_URL);
 
         setupSearch();
         setupSearchBarToggle();
@@ -138,7 +138,28 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleWidgetLaunch(intent);
+        if (!handleIncomingUrl(intent)) handleWidgetLaunch(intent);
+    }
+
+    /**
+     * Opens incoming HTTP(S) links in the existing WebView. This supports
+     * Android ACTION_VIEW intents from other apps and subsequent links delivered
+     * to this singleTop activity without resetting the current browsing session.
+     */
+    private boolean handleIncomingUrl(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return false;
+
+        Uri uri = intent.getData();
+        if (uri == null) return false;
+
+        String scheme = uri.getScheme();
+        if (!("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+            return false;
+        }
+
+        if (activeWebView == null) return false;
+        activeWebView.loadUrl(uri.toString());
+        return true;
     }
 
     private void handleWidgetLaunch(Intent intent) {
