@@ -806,6 +806,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
                 + "var m=document.querySelector('meta[name=theme-color]');"
                 + "var c=m&&m.content?m.content:getComputedStyle(document.body).backgroundColor;"
                 + "if(!c||c==='rgba(0, 0, 0, 0)')c=getComputedStyle(document.documentElement).backgroundColor;"
+                + "if(/^#[0-9a-f]{6}$/i.test(c))return c;"
                 + "var a=c.match(/\\d+/g);"
                 + "if(!a||a.length<3)return '';"
                 + "return '#'+a.slice(0,3).map(function(v){return ('0'+parseInt(v,10).toString(16)).slice(-2);}).join('');"
