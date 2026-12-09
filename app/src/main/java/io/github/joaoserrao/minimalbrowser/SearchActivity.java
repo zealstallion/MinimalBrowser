@@ -118,7 +118,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         setupSearchBarToggle();
         setupSplitControls();
         setupBackHandling();
-        if (isNtp) setSearchBarVisible(true, false);
 
     }
 
@@ -248,7 +247,11 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         titleView.setText(R.string.app_name);
         searchInput.setText("");
         activeWebView.loadDataWithBaseURL(NTP_BASE_URL, html, "text/html", "UTF-8", null);
-        if (searchContainer.getVisibility() != View.VISIBLE) setSearchBarVisible(true, true);
+        if (searchContainer.getVisibility() != View.VISIBLE) {
+            searchContainer.setVisibility(View.VISIBLE);
+            setSearchBarHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        toggleSearchButton.setImageResource(R.drawable.ic_arrow_up);
     }
 
     private boolean isNightMode() {
@@ -684,6 +687,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     @Override
     public void onPageLoaded(WebView view, String url) {
+        if (view == activeWebView) updateStatusBarFromPage(view);
         if (!(view instanceof FloorWebView)) return;
         FloorWebView floorView = (FloorWebView) view;
 
@@ -737,6 +741,35 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
                 int fallback = dpToPx(DDG_SEARCHBOX_SKIP_DP);
                 if (view.hasRoomToScroll(fallback)) view.setScrollFloor(fallback);
                 else view.clearScrollFloor();
+            }
+        });
+    }
+
+    private void updateStatusBarFromPage(WebView view) {
+        String script = "(function(){try{"
+                + "var m=document.querySelector('meta[name=theme-color]');"
+                + "var c=m&&m.content?m.content:getComputedStyle(document.body).backgroundColor;"
+                + "if(!c||c==='rgba(0, 0, 0, 0)')c=getComputedStyle(document.documentElement).backgroundColor;"
+                + "var a=c.match(/\\d+/g);"
+                + "if(!a||a.length<3)return '';"
+                + "return '#'+a.slice(0,3).map(function(v){return ('0'+parseInt(v,10).toString(16)).slice(-2);}).join('');"
+                + "}catch(e){return '';}})();";
+        view.evaluateJavascript(script, value -> {
+            if (view != activeWebView || value == null) return;
+            String color = value.replace("\\", "").replace("\"", "").trim();
+            if (!color.matches("#[0-9a-fA-F]{6}")) return;
+            try {
+                int parsed = android.graphics.Color.parseColor(color);
+                getWindow().setStatusBarColor(parsed);
+                double luminance = (0.299 * android.graphics.Color.red(parsed)
+                        + 0.587 * android.graphics.Color.green(parsed)
+                        + 0.114 * android.graphics.Color.blue(parsed));
+                androidx.core.view.WindowInsetsControllerCompat bars =
+                        androidx.core.view.WindowCompat.getInsetsController(
+                                getWindow(), getWindow().getDecorView());
+                bars.setAppearanceLightStatusBars(luminance > 150);
+            } catch (IllegalArgumentException ignored) {
+                // Keep the theme-derived status bar color if the page value is invalid.
             }
         });
     }
@@ -857,7 +890,8 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         super.onConfigurationChanged(newConfig);
         applyThemeColors();
         adjustSplitLayoutWithSavedWeights(newConfig.orientation);
-        SystemUi.hideBars(this);
+        SystemUi.showBars(this);
+        if (isNtp) loadNtp();
     }
 
     /**
