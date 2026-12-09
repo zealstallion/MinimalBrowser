@@ -34,7 +34,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 public class SearchActivity extends AppCompatActivity implements WebViewHolder.Host {
 
-    private static final String HOME_URL = "https://duckduckgo.com/?kp=-2&ka=-1";
+    private static final String NTP_BASE_URL = "https://minimal.browser/";
     private static final String SEARCH_URL = "https://duckduckgo.com/?q=%s&kp=-2&ka=-1";
     private static final String SECONDARY_HOME_URL = "https://claude.ai/";
 
@@ -93,6 +93,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     private int lastKeyboardInset = -1;
 
     private GestureDetector searchSwipeDetector;
+    private boolean isNtp = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -104,19 +105,20 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
         bindViews();
         applyThemeColors();
-        SystemUi.hideBars(this);
+        SystemUi.showBars(this);
         applyKeyboardResizeWorkaround();
 
         mainWebView = WebViewHolder.create(this, this);
         attachWebView(leftContainer, mainWebView);
         activeWebView = mainWebView;
         setupWebViewTouchListener(mainWebView);
-        if (!handleIncomingUrl(getIntent())) mainWebView.loadUrl(HOME_URL);
+        if (!handleIncomingUrl(getIntent())) loadNtp();
 
         setupSearch();
         setupSearchBarToggle();
         setupSplitControls();
         setupBackHandling();
+        if (isNtp) setSearchBarVisible(true, false);
 
     }
 
@@ -163,6 +165,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         }
 
         if (activeWebView == null) return false;
+        isNtp = false;
         activeWebView.loadUrl(uri.toString());
         return true;
     }
@@ -174,6 +177,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         int onTopBar = getResources().getColor(R.color.on_top_bar, getTheme());
         int hint = getResources().getColor(R.color.hint, getTheme());
         int accent = getResources().getColor(R.color.accent, getTheme());
+        boolean night = isNightMode();
 
         if (rootView != null) rootView.setBackgroundColor(background);
         if (topBar != null) topBar.setBackgroundColor(topBarColor);
@@ -194,6 +198,10 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
                 android.content.res.ColorStateList.valueOf(accent));
         getWindow().setStatusBarColor(background);
         getWindow().setNavigationBarColor(background);
+        androidx.core.view.WindowInsetsControllerCompat bars =
+                androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(!night);
+        bars.setAppearanceLightNavigationBars(!night);
     }
 
     // ------------------- SEARCH -------------------
@@ -220,10 +228,32 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         homeButton.setOnClickListener(v -> {
             searchInput.setText("");
             hideKeyboard();
-            if (activeWebView != null) activeWebView.loadUrl(HOME_URL);
+            loadNtp();
         });
 
         setupSearchBarSwipe();
+    }
+
+    private void loadNtp() {
+        if (activeWebView == null) return;
+        isNtp = true;
+        String background = isNightMode() ? "#000000" : "#FFFFFF";
+        String foreground = isNightMode() ? "#FFFFFF" : "#000000";
+        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<meta name='color-scheme' content='light dark'><style>"
+                + "html,body{margin:0;width:100%;height:100%;background:" + background + ";color:" + foreground + ";}"
+                + "body{display:flex;align-items:center;justify-content:center;font-family:Roboto,'Arial',sans-serif;}"
+                + "main{font-size:24px;font-weight:500;letter-spacing:-.4px;}</style></head>"
+                + "<body><main>Minimal Browser</main></body></html>";
+        titleView.setText(R.string.app_name);
+        searchInput.setText("");
+        activeWebView.loadDataWithBaseURL(NTP_BASE_URL, html, "text/html", "UTF-8", null);
+        if (searchContainer.getVisibility() != View.VISIBLE) setSearchBarVisible(true, true);
+    }
+
+    private boolean isNightMode() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
     }
 
     private int dpToPx(int dp) {
@@ -409,26 +439,9 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
         toggleSplitButton.setOnClickListener(v -> {
             hideKeyboard();
-            toggleSplit();
+            finishAndRemoveTask();
         });
-
-        toggleSplitButton.setOnLongClickListener(v -> {
-            hideKeyboard();
-            if (!isSplit) {
-                // Closed -> open the second pane on Claude, replacing whatever
-                // it last showed, and focus it.
-                ensureSecondaryWebView();
-                openSplit();
-                secondaryWebView.loadUrl(SECONDARY_HOME_URL);
-                activeWebView = secondaryWebView;
-                lastClickedWebView = secondaryWebView;
-                refreshOmnibox();
-            } else {
-                // Already open -> swap the two panes.
-                swapWebViews();
-            }
-            return true;
-        });
+        toggleSplitButton.setOnLongClickListener(null);
     }
 
     private void toggleSplit() {
@@ -655,18 +668,17 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     @Override
     public void onUrlChanged(WebView view, String url) {
         updateOmnibox(view, url);
-        if (view == activeWebView && titleView != null) {
-            Uri uri = Uri.parse(url);
-            String host = uri.getHost();
-            if (host != null && !host.isEmpty()) titleView.setText(host);
+        if (view == activeWebView) {
+            isNtp = url != null && url.startsWith(NTP_BASE_URL);
+            if (isNtp && titleView != null) titleView.setText(R.string.app_name);
         }
     }
 
     @Override
     public void onTitleChanged(WebView view, String title) {
-        if (view == activeWebView && titleView != null
-                && title != null && !title.trim().isEmpty()) {
-            titleView.setText(title.trim());
+        if (view == activeWebView && titleView != null) {
+            titleView.setText(isNtp || title == null || title.trim().isEmpty()
+                    ? getString(R.string.app_name) : title.trim());
         }
     }
 
@@ -755,13 +767,14 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     /** Shows the page URL (or a DuckDuckGo query) unless the user is typing. */
     private void updateOmnibox(WebView view, String url) {
         if (view != activeWebView) return;
-        if (!searchInput.hasFocus()) searchInput.setText(UrlUtil.displayTextForUrl(url));
+        isNtp = url != null && url.startsWith(NTP_BASE_URL);
+        if (!searchInput.hasFocus()) {
+            searchInput.setText(isNtp ? "" : UrlUtil.displayTextForUrl(url));
+        }
         if (titleView != null) {
             String pageTitle = view.getTitle();
-            String host = url == null ? null : Uri.parse(url).getHost();
-            titleView.setText(pageTitle != null && !pageTitle.trim().isEmpty()
-                    ? pageTitle.trim()
-                    : (host != null && !host.isEmpty() ? host : getString(R.string.app_name)));
+            titleView.setText(isNtp || pageTitle == null || pageTitle.trim().isEmpty()
+                    ? getString(R.string.app_name) : pageTitle.trim());
         }
     }
 
@@ -855,6 +868,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) SystemUi.hideBars(this);
+        if (hasFocus) SystemUi.showBars(this);
     }
 }
