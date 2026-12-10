@@ -95,35 +95,23 @@ public class SettingsActivity extends AppCompatActivity {
 
         Button clearCookiesButton = new Button(this);
         clearCookiesButton.setText("Clear cookies");
-        clearCookiesButton.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Clear cookies?")
-                .setMessage("This removes saved website cookies, including sign-in sessions. You may be signed out of websites.")
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton("Clear", (dialog, which) -> {
-                    CookieManager cookieManager = CookieManager.getInstance();
-                    cookieManager.removeAllCookies(removed -> {
-                        cookieManager.flush();
-                        runOnUiThread(() -> Toast.makeText(this,
-                                removed ? "Cookies cleared" : "No cookies were found",
-                                Toast.LENGTH_SHORT).show());
-                    });
-                })
-                .create();
-        androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Clear cookies?")
-                .setMessage("This removes saved website cookies, including sign-in sessions. You may be signed out of websites.")
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton("Clear", (d, which) -> {
-                    CookieManager cookieManager = CookieManager.getInstance();
-                    cookieManager.removeAllCookies(removed -> {
-                        cookieManager.flush();
-                        runOnUiThread(() -> Toast.makeText(this,
-                                removed ? "Cookies cleared" : "No cookies were found",
-                                Toast.LENGTH_SHORT).show());
-                    });
-                }).create();
-        dialog.setOnShowListener(ignored -> styleDialogButtons(dialog));
-        dialog.show();
+        clearCookiesButton.setOnClickListener(v -> {
+            androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Clear cookies?")
+                    .setMessage("This removes saved website cookies, including sign-in sessions. You may be signed out of websites.")
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton("Clear", (d, which) -> {
+                        CookieManager cookieManager = CookieManager.getInstance();
+                        cookieManager.removeAllCookies(removed -> {
+                            cookieManager.flush();
+                            runOnUiThread(() -> Toast.makeText(this,
+                                    removed ? "Cookies cleared" : "No cookies were found",
+                                    Toast.LENGTH_SHORT).show());
+                        });
+                    }).create();
+            dialog.setOnShowListener(ignored -> styleDialogButtons(dialog));
+            dialog.show();
+        });
         LinearLayout.LayoutParams clearCookiesParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clearCookiesParams.topMargin = dp(8);
