@@ -37,6 +37,8 @@ import androidx.appcompat.app.AppCompatActivity;
 
 public class SearchActivity extends AppCompatActivity implements WebViewHolder.Host {
 
+    private static SearchActivity currentInstance;
+
     private static final String NTP_BASE_URL = "https://minimal.browser/";
 
     private static final String SECONDARY_HOME_URL = "https://claude.ai/";
@@ -98,6 +100,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        currentInstance = this;
 
         // The resize mode is declared in the manifest; setting it here as well
         // used the deprecated SOFT_INPUT_ADJUST_RESIZE constant for no gain.
@@ -562,6 +565,9 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     @SuppressLint("ClickableViewAccessibility")
     private void setupWebViewTouchListener(WebView webView) {
+        // WebView may otherwise suppress its own long-click callback on some devices.
+        webView.setLongClickable(true);
+        webView.setHapticFeedbackEnabled(true);
         webView.setOnLongClickListener(v -> {
             WebView.HitTestResult hit = webView.getHitTestResult();
             if (hit == null) return false;
@@ -913,8 +919,20 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         super.onPause();
     }
 
+    /** Clears the in-memory navigation stacks for every open pane. WebView does not persist these across app launches. */
+    static boolean clearBrowsingHistory() {
+        SearchActivity activity = currentInstance;
+        if (activity == null) return false;
+        boolean hadHistory = (activity.mainWebView != null && activity.mainWebView.canGoBack())
+                || (activity.secondaryWebView != null && activity.secondaryWebView.canGoBack());
+        if (activity.mainWebView != null) activity.mainWebView.clearHistory();
+        if (activity.secondaryWebView != null) activity.secondaryWebView.clearHistory();
+        return hadHistory;
+    }
+
     @Override
     protected void onDestroy() {
+        if (currentInstance == this) currentInstance = null;
         destroyWebView(mainWebView);
         destroyWebView(secondaryWebView);
         mainWebView = null;
