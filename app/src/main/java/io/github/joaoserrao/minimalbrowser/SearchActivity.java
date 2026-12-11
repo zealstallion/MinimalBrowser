@@ -47,13 +47,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     private static final int DOUBLE_TAP_MS = 300;
     private static final float MIN_PANE_FRACTION = 0.1f;
 
-    /**
-     * Fallback height, in dp, of DuckDuckGo's search box, used only when it
-     * cannot be measured from the page. Should sit just below the search box
-     * and above the type tabs.
-     */
-    private static final int DDG_SEARCHBOX_SKIP_DP = 96;
-
     private WebView mainWebView;
     private WebView secondaryWebView;
     private WebView activeWebView;
@@ -810,61 +803,10 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         if (!(view instanceof FloorWebView)) return;
         FloorWebView floorView = (FloorWebView) view;
 
-        // Only actual results pages (those carrying a ?q=) get a floor; the
-        // DuckDuckGo homepage and its settings pages are left untouched.
-        if (UrlUtil.isDuckDuckGo(url) && UrlUtil.queryParam(url, "q") != null) {
-            // Applied on every matching load rather than once per search: their
-            // ?q= redirect means the first finished page is not the results
-            // page, and a one-shot scroll was consumed by it.
-            applyDuckDuckGoFloor(floorView, 0);
-        } else {
-            floorView.clearScrollFloor();
-        }
-    }
-
-    /**
-     * Measures the bottom of DuckDuckGo's search box and makes that the page's
-     * effective top, so the type tabs (All / Images / Videos ...) and settings
-     * gear stay visible while the duplicate search box is clamped away.
-     * Retries briefly because results stream in, so the page is often still
-     * short when the load first finishes.
-     */
-    private void applyDuckDuckGoFloor(FloorWebView view, int attempt) {
-        // Target the search INPUT, not the whole header, so the floor sits
-        // above the tabs row rather than below it.
-        String js =
-                "(function(){try{"
-                        + "var el=document.querySelector('#searchbox_input,#search_form_input,input[name=\"q\"]');"
-                        + "if(!el)return -1;"
-                        + "var b=el.getBoundingClientRect().bottom+(window.scrollY||0)+6;"
-                        + "return Math.round(b);"
-                        + "}catch(e){return -1;}})();";
-
-        view.evaluateJavascript(js, value -> {
-            int cssPx = parseJsInt(value);
-            // JavaScript reports CSS pixels; WebView scroll offsets use
-            // device pixels at the current page scale. Using density alone
-            // can overshoot the tabs and clip the first results heading.
-            float cssToViewPx = getResources().getDisplayMetrics().density * view.getScale();
-
-            if (cssPx > 20 && cssPx < 300) {
-                int floorPx = Math.round(cssPx * cssToViewPx);
-                if (view.hasRoomToScroll(floorPx)) {
-                    view.setScrollFloor(floorPx);
-                    return;
-                }
-            }
-
-            if (attempt < 4) {
-                view.postDelayed(() -> applyDuckDuckGoFloor(view, attempt + 1), 200);
-            } else {
-                // Measurement failed. Only fall back to the constant if the
-                // page can actually scroll that far.
-                int fallback = dpToPx(DDG_SEARCHBOX_SKIP_DP);
-                if (view.hasRoomToScroll(fallback)) view.setScrollFloor(fallback);
-                else view.clearScrollFloor();
-            }
-        });
+        // Do not impose a synthetic scroll offset on search results. A floor
+        // hides real page content (including the first result heading) on
+        // different viewport sizes and zoom scales.
+        floorView.clearScrollFloor();
     }
 
     private void updateStatusBarFromPage(WebView view) {
