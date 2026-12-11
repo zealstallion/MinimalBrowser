@@ -1,29 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Titanium Browser orbital mark, adapted as an Android vector launcher foreground. -->
+<!-- Chromium-inspired monochrome grayscale launcher mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:rotation="-28"
-        android:pivotX="54"
-        android:pivotY="54">
-        <path
-            android:fillColor="@android:color/transparent"
-            android:strokeColor="#FF5B587F"
-            android:strokeWidth="2.8"
-            android:pathData="M25,54 C25,48 38,43 54,43 C70,43 83,48 83,54 C83,60 70,65 54,65 C38,65 25,60 25,54 Z" />
-    </group>
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4.8"
-        android:pathData="M54,36.5 A17.5,17.5 0,1 1,54 71.5 A17.5,17.5 0,1 1,54 36.5" />
-    <path
-        android:fillColor="#FF9B98C7"
-        android:pathData="M29,60.5 A7.5,7.5 0,1 1,29 75.5 A7.5,7.5 0,1 1,29 60.5 Z" />
-    <path
-        android:fillColor="#FF9B98C7"
-        android:pathData="M79,32.5 A7.5,7.5 0,1 1,79 47.5 A7.5,7.5 0,1 1,79 32.5 Z" />
+    <path android:fillColor="#FF3A3A3A" android:pathData="M56.25,11.06 A43,43 0,0 1,92.31 73.52 L70.93,62.63 A19,19 0,0 0,54.99 35.03 Z"/>
+    <path android:fillColor="#FF777777" android:pathData="M90.06,77.42 A43,43 0,0 1,17.94 77.42 L38.07,64.35 A19,19 0,0 0,69.93 64.35 Z"/>
+    <path android:fillColor="#FFB0B0B0" android:pathData="M15.69,73.52 A43,43 0,0 1,51.75 11.06 L53.01,35.03 A19,19 0,0 0,37.07 62.63 Z"/>
+    <path android:fillColor="#FF555555" android:pathData="M54,35 A19,19 0,1 1,54 73 A19,19 0,1 1,54 35 Z"/>
 </vector>
