@@ -16,6 +16,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     static final String PREFS_NAME = "browser_preferences";
     static final String KEY_SEARCH_ENGINE = "default_search_engine";
+    static final String KEY_DESKTOP_MODE = "desktop_mode";
 
     private static final String[] ENGINE_NAMES = {
             "DuckDuckGo", "Google", "Bing", "Brave Search", "Startpage"
@@ -83,6 +84,29 @@ public class SettingsActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         spinnerParams.topMargin = dp(8);
         root.addView(engineSpinner, spinnerParams);
+
+        TextView browsingLabel = new TextView(this);
+        browsingLabel.setText("Browsing");
+        browsingLabel.setTextSize(14);
+        browsingLabel.setTextColor(getResources().getColor(R.color.on_top_bar, getTheme()));
+        LinearLayout.LayoutParams browsingLabelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        browsingLabelParams.topMargin = dp(28);
+        root.addView(browsingLabel, browsingLabelParams);
+
+        android.widget.Switch desktopSwitch = new android.widget.Switch(this);
+        desktopSwitch.setText("Desktop site by default");
+        desktopSwitch.setTextColor(getResources().getColor(R.color.on_top_bar, getTheme()));
+        desktopSwitch.setTextSize(16);
+        desktopSwitch.setChecked(getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(KEY_DESKTOP_MODE, false));
+        desktopSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                        .putBoolean(KEY_DESKTOP_MODE, isChecked).apply());
+        LinearLayout.LayoutParams desktopSwitchParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        desktopSwitchParams.topMargin = dp(8);
+        root.addView(desktopSwitch, desktopSwitchParams);
 
         TextView cookiesLabel = new TextView(this);
         cookiesLabel.setText("Privacy");
