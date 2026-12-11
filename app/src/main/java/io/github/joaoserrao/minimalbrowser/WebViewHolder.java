@@ -135,9 +135,8 @@ public class WebViewHolder {
         // A real Chrome-mobile UA (no "wv"/"MinimalBrowser" token). Presenting
         // as a plain WebView made ad networks serve more/heavier ads, so this
         // stays a normal-browser string.
-        settings.setUserAgentString(
-                "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 "
-                        + "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+        applyDesktopMode(wv, activity.getSharedPreferences(SettingsActivity.PREFS_NAME, Activity.MODE_PRIVATE)
+                .getBoolean(SettingsActivity.KEY_DESKTOP_MODE, false));
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setLoadsImagesAutomatically(true);
@@ -160,6 +159,23 @@ public class WebViewHolder {
         wv.setWebChromeClient(createChromeClient(activity, host));
         wv.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength)
                 -> openExternally(activity, url));
+    }
+
+    /** Apply the persistent desktop-site preference to an existing WebView. */
+    public static void applyDesktopMode(WebView webView, boolean enabled) {
+        if (webView == null) return;
+        WebSettings settings = webView.getSettings();
+        if (enabled) {
+            settings.setUserAgentString("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+            settings.setUseWideViewPort(true);
+            settings.setLoadWithOverviewMode(true);
+        } else {
+            settings.setUserAgentString("Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 "
+                    + "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+            settings.setUseWideViewPort(false);
+            settings.setLoadWithOverviewMode(false);
+        }
     }
 
     private static WebViewClient createWebViewClient(Activity activity, Host host) {
