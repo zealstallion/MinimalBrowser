@@ -381,27 +381,25 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
-    private void hideTopBarOnScroll() {
-        if (topBar == null || isTopBarHidden || imeInset > 0 || isResizing) return;
-        isTopBarHidden = true;
-        topBar.animate().cancel();
-        int offset = topBar.getHeight() + dpToPx(20);
-        topBar.animate().translationY(offset).alpha(0f).setDuration(180)
-                .withEndAction(() -> {
-                    if (isTopBarHidden) topBar.setVisibility(View.GONE);
-                }).start();
+    /**
+     * Move the address pill in lockstep with page scrolling. No delayed
+     * animation or fading: the pill remains fully opaque and follows the
+     * user's finger until it is completely outside the viewport.
+     */
+    private void moveTopBarWithScroll(int deltaY) {
+        if (topBar == null || imeInset > 0 || isResizing || deltaY == 0) return;
+        float limit = Math.max(topBar.getHeight(), dpToPx(64)) + dpToPx(24);
+        float next = Math.max(0f, Math.min(limit, topBar.getTranslationY() + deltaY));
+        topBar.setTranslationY(next);
+        isTopBarHidden = next >= limit;
     }
 
     private void showTopBarOnScroll() {
         if (topBar == null) return;
-        if (!isTopBarHidden && topBar.getVisibility() == View.VISIBLE) return;
         isTopBarHidden = false;
-        topBar.animate().cancel();
-        int offset = Math.max(topBar.getHeight(), dpToPx(64)) + dpToPx(20);
         topBar.setVisibility(View.VISIBLE);
-        topBar.setTranslationY(offset);
-        topBar.setAlpha(0f);
-        topBar.animate().translationY(0f).alpha(1f).setDuration(180).start();
+        topBar.setAlpha(1f);
+        topBar.setTranslationY(0f);
     }
 
     /** A left-to-right swipe across the search bar triggers Back. */
@@ -600,10 +598,10 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         webView.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
             if (scrollY <= dpToPx(2)) {
                 showTopBarOnScroll();
-            } else if (scrollY > oldScrollY + dpToPx(2)) {
-                hideTopBarOnScroll();
-            } else if (scrollY < oldScrollY - dpToPx(2)) {
-                showTopBarOnScroll();
+            } else {
+                // Positive delta scrolls down the document and moves the pill
+                // out; negative delta brings it back by the same distance.
+                moveTopBarWithScroll(scrollY - oldScrollY);
             }
         });
         webView.setOnLongClickListener(v -> {
