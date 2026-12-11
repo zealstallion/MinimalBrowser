@@ -11,7 +11,7 @@
         android:fillColor="@android:color/transparent"
         android:strokeColor="@color/icon_foreground"
         android:strokeWidth="2.8"
-        android:pathData="M54,23.5 A30.5,30.5 0,1 1,53.99 23.5" />
+        android:pathData="M54,23.5 A30.5,30.5 0,1 1,54 84.5 A30.5,30.5 0,1 1,54 23.5" />
 
     <!-- Latitude lines -->
     <path
