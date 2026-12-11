@@ -99,6 +99,9 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     private boolean isNtp = false;
     private boolean isTopBarHidden = false;
     private boolean desktopModeEnabled = false;
+    // Ignore WebView scroll changes caused by page load, focus, scripts, or
+    // the DuckDuckGo search-box floor. Only direct touch scrolling moves chrome.
+    private boolean webViewTouchActive = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -596,6 +599,9 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         webView.setLongClickable(true);
         webView.setHapticFeedbackEnabled(true);
         webView.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+            // WebView also reports automatic scrolls (for example, DDG's
+            // duplicate-search-box offset). Those must never move the pill.
+            if (!webViewTouchActive) return;
             if (scrollY <= dpToPx(2)) {
                 showTopBarOnScroll();
             } else {
@@ -617,6 +623,16 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
             return true;
         });
         webView.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                case MotionEvent.ACTION_MOVE:
+                    webViewTouchActive = true;
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    webViewTouchActive = false;
+                    break;
+            }
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 if (activeWebView != webView) {
                     activeWebView = webView;
