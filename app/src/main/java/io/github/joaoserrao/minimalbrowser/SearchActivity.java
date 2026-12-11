@@ -367,7 +367,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
                 + "html,body{margin:0;width:100%;height:100%;background:" + background + ";color:" + foreground + ";}"
                 + "body{display:flex;align-items:center;justify-content:center;font-family:Roboto,'Arial',sans-serif;}"
                 + "main{font-size:24px;font-weight:500;letter-spacing:-.4px;}</style></head>"
-                + "<body><main>Minimal Browser</main></body></html>";
+                + "<body><main>Simple Browser</main></body></html>";
         searchInput.setText("");
         activeWebView.loadDataWithBaseURL(NTP_BASE_URL, html, "text/html", "UTF-8", null);
     }
