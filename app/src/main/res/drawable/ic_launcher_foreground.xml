@@ -1,37 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Filled, colour-led globe. Kept inside the adaptive-icon safe zone. -->
+<!-- Single-colour globe mark; icon_foreground resolves to dark in day mode and light in night mode. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
     <path
         android:fillColor="@android:color/transparent"
         android:strokeColor="@color/icon_foreground"
-        android:strokeWidth="4.2"
+        android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:pathData="M54,20 A34,34 0,1 1,54 88 A34,34 0,1 1,54 20" />
-
-    <!-- Filled, simplified continents; deliberately no latitude/longitude grid. -->
-    <path android:fillColor="#319B91"
-        android:pathData="M29,39 L35,32 L43,30 L49,34 L47,40 L43,43 L42,49 L36,52 L31,48 L27,46 Z" />
-    <path android:fillColor="#E6A94B"
-        android:pathData="M42,54 L49,51 L55,55 L57,62 L53,68 L51,77 L46,73 L43,65 Z" />
-    <path android:fillColor="#4389C9"
-        android:pathData="M55,33 L61,29 L70,31 L76,36 L81,42 L77,47 L70,46 L66,51 L60,48 L56,43 L51,41 Z" />
-    <path android:fillColor="#E47C62"
-        android:pathData="M61,51 L68,49 L75,53 L78,60 L74,67 L68,72 L63,68 L59,61 Z" />
-    <path android:fillColor="#78A96A"
-        android:pathData="M75,70 L81,68 L84,72 L81,77 L76,78 L72,75 Z" />
-
-    <!-- Small flowing colour accents reinforce the map silhouette. -->
-    <path android:fillColor="@android:color/transparent"
-        android:strokeColor="#78A96A" android:strokeWidth="3.2"
+        android:strokeLineJoin="round"
+        android:pathData="M54,17 A37,37 0,1 1,54 91 A37,37 0,1 1,54 17" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/icon_foreground"
+        android:strokeWidth="4.5"
         android:strokeLineCap="round"
-        android:pathData="M31,57 C36,60 39,60 43,58" />
-    <path android:fillColor="@android:color/transparent"
-        android:strokeColor="#E6A94B" android:strokeWidth="3.2"
-        android:strokeLineCap="round"
-        android:pathData="M63,78 C68,81 73,81 77,78" />
+        android:strokeLineJoin="round"
+        android:pathData="M28,39 C37,35 43,38 48,44 C51,48 49,53 44,56 C39,59 38,65 42,71 M57,19 C51,29 51,37 57,44 C62,50 62,57 57,64 C53,69 54,77 60,89 M75,31 C69,37 68,43 72,48 C76,53 81,54 87,52 M23,58 C34,54 42,56 49,61 C56,66 65,67 73,63 C79,60 84,61 88,65" />
 </vector>
