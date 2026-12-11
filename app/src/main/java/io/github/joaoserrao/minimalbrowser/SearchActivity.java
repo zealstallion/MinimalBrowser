@@ -602,7 +602,12 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
             // WebView also reports automatic scrolls (for example, DDG's
             // duplicate-search-box offset). Those must never move the pill.
             if (!webViewTouchActive) return;
-            if (scrollY <= dpToPx(2)) {
+            // DuckDuckGo results use a non-zero scroll floor to keep their
+            // duplicate search box out of view. Treat that floor as the
+            // visual top of the page, so pull-to-top gestures never hide chrome.
+            int pageTop = v instanceof FloorWebView
+                    ? ((FloorWebView) v).getScrollFloor() : 0;
+            if (scrollY <= pageTop + dpToPx(2)) {
                 showTopBarOnScroll();
             } else {
                 // Positive delta scrolls down the document and moves the pill
