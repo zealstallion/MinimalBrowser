@@ -1,19 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    Themed-icon (Android 13+) layer. The system tints this by alpha, so the
-    shapes are a single flat colour and the split reads through the gap.
--->
+<!-- Android themed-icon layer: flat white line art; system supplies the tint. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M35,25 h38 a5,5 0 0 1 5,5 v12 a5,5 0 0 1 -5,5 h-38 a5,5 0 0 1 -5,-5 v-12 a5,5 0 0 1 5,-5 z" />
-
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M35,52 h38 a5,5 0 0 1 5,5 v21 a5,5 0 0 1 -5,5 h-38 a5,5 0 0 1 -5,-5 v-21 a5,5 0 0 1 5,-5 z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.8" android:pathData="M54,23.5 A30.5,30.5 0,1 1,53.99 23.5" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8" android:strokeLineCap="round"
+        android:pathData="M27,43 C40,50 68,50 81,43 M24,54 C38,59 70,59 84,54 M27,65 C40,58 68,58 81,65 M54,23.5 C38,36 38,72 54,84.5 M54,23.5 C70,36 70,72 54,84.5" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.1" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M34,39 L40,35 L46,37 L47,42 L43,45 L42,51 L37,53 L34,48 L30,46 Z M43,56 L49,54 L54,58 L53,65 L49,70 L48,77 L44,72 L42,64 Z M61,38 L67,35 L73,38 L76,43 L72,47 L66,46 L63,50 L58,47 Z M61,58 L68,54 L75,57 L78,63 L74,69 L68,72 L64,68 L59,67 Z" />
 </vector>
