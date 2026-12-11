@@ -1,14 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android themed-icon layer: system supplies the monochrome tint. -->
+<!-- Same monochrome globe geometry; Android applies the themed-icon tint. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="@android:color/transparent"
-        android:strokeColor="#FFFFFFFF" android:strokeWidth="4.2"
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:pathData="M54,20 A34,34 0,1 1,54 88 A34,34 0,1 1,54 20" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M29,39 L35,32 L43,30 L49,34 L47,40 L43,43 L42,49 L36,52 L31,48 L27,46 Z M42,54 L49,51 L55,55 L57,62 L53,68 L51,77 L46,73 L43,65 Z M55,33 L61,29 L70,31 L76,36 L81,42 L77,47 L70,46 L66,51 L60,48 L56,43 L51,41 Z M61,51 L68,49 L75,53 L78,60 L74,67 L68,72 L63,68 L59,61 Z M75,70 L81,68 L84,72 L81,77 L76,78 L72,75 Z" />
+        android:strokeLineJoin="round"
+        android:pathData="M54,17 A37,37 0,1 1,54 91 A37,37 0,1 1,54 17" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M28,39 C37,35 43,38 48,44 C51,48 49,53 44,56 C39,59 38,65 42,71 M57,19 C51,29 51,37 57,44 C62,50 62,57 57,64 C53,69 54,77 60,89 M75,31 C69,37 68,43 72,48 C76,53 81,54 87,52 M23,58 C34,54 42,56 49,61 C56,66 65,67 73,63 C79,60 84,61 88,65" />
 </vector>
