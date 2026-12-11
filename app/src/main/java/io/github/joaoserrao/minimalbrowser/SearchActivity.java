@@ -60,6 +60,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     private EditText searchInput;
     private LinearLayout searchContainer;
+    private LinearLayout topBar;
     private ProgressBar progressBar;
     private FrameLayout webArea;
     private FrameLayout leftContainer;
@@ -96,6 +97,8 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     private GestureDetector searchSwipeDetector;
     private boolean isNtp = false;
+    private boolean isTopBarHidden = false;
+    private boolean desktopModeEnabled = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -107,6 +110,8 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         setContentView(R.layout.activity_search);
 
         bindViews();
+        desktopModeEnabled = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(SettingsActivity.KEY_DESKTOP_MODE, false);
         applyThemeColors();
         SystemUi.showBars(this);
         applyWindowInsets();
@@ -128,6 +133,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         rootView = findViewById(R.id.root_layout);
         searchInput = findViewById(R.id.search_input);
         searchContainer = findViewById(R.id.searchContainer);
+        topBar = findViewById(R.id.top_bar);
         progressBar = findViewById(R.id.progress_bar);
         webArea = findViewById(R.id.web_area);
         splitContainer = findViewById(R.id.web_split_container);
@@ -375,6 +381,28 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
+    private void hideTopBarOnScroll() {
+        if (topBar == null || isTopBarHidden || imeInset > 0 || isResizing) return;
+        topBar.animate().cancel();
+        int offset = topBar.getHeight() + dpToPx(20);
+        topBar.animate().translationY(offset).alpha(0f).setDuration(180)
+                .withEndAction(() -> {
+                    topBar.setVisibility(View.GONE);
+                    isTopBarHidden = true;
+                }).start();
+    }
+
+    private void showTopBarOnScroll() {
+        if (topBar == null) return;
+        if (!isTopBarHidden && topBar.getVisibility() == View.VISIBLE) return;
+        topBar.animate().cancel();
+        topBar.setVisibility(View.VISIBLE);
+        topBar.setTranslationY(topBar.getHeight() + dpToPx(20));
+        topBar.setAlpha(0f);
+        topBar.animate().translationY(0f).alpha(1f).setDuration(180)
+                .withEndAction(() -> isTopBarHidden = false).start();
+    }
+
     /** A left-to-right swipe across the search bar triggers Back. */
     @SuppressLint("ClickableViewAccessibility")
     private void setupSearchBarSwipe() {
@@ -568,6 +596,15 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         // WebView may otherwise suppress its own long-click callback on some devices.
         webView.setLongClickable(true);
         webView.setHapticFeedbackEnabled(true);
+        webView.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+            if (scrollY <= dpToPx(2)) {
+                showTopBarOnScroll();
+            } else if (scrollY > oldScrollY + dpToPx(2)) {
+                hideTopBarOnScroll();
+            } else if (scrollY < oldScrollY - dpToPx(2)) {
+                showTopBarOnScroll();
+            }
+        });
         webView.setOnLongClickListener(v -> {
             WebView.HitTestResult hit = webView.getHitTestResult();
             if (hit == null) return false;
@@ -908,6 +945,23 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         super.onResume();
         if (mainWebView != null) mainWebView.onResume();
         if (isSplit && secondaryWebView != null) secondaryWebView.onResume();
+        boolean desktopNow = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(SettingsActivity.KEY_DESKTOP_MODE, false);
+        if (desktopNow != desktopModeEnabled) {
+            desktopModeEnabled = desktopNow;
+            applyDesktopModeToOpenPages(mainWebView);
+            applyDesktopModeToOpenPages(secondaryWebView);
+        }
+        showTopBarOnScroll();
+    }
+
+    private void applyDesktopModeToOpenPages(WebView webView) {
+        if (webView == null) return;
+        WebViewHolder.applyDesktopMode(webView, desktopModeEnabled);
+        String url = webView.getUrl();
+        if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+            webView.reload();
+        }
     }
 
     @Override
