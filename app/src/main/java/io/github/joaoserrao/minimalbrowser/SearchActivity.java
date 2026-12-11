@@ -84,6 +84,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     private float savedRightWeight = 0.5f;
 
     private View rootView;
+    private View statusBarScrim;
     private int statusBarInset;
     private int navigationBarInset;
     private int imeInset;
@@ -127,6 +128,13 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     private void bindViews() {
         rootView = findViewById(R.id.root_layout);
+        statusBarScrim = new View(this);
+        statusBarScrim.setClickable(false);
+        statusBarScrim.setFocusable(false);
+        statusBarScrim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        android.widget.FrameLayout.LayoutParams statusParams = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, android.view.Gravity.TOP);
+        ((ViewGroup) getWindow().getDecorView()).addView(statusBarScrim, statusParams);
         searchInput = findViewById(R.id.search_input);
         searchContainer = findViewById(R.id.searchContainer);
         topBar = findViewById(R.id.top_bar);
@@ -205,6 +213,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
                 android.content.res.ColorStateList.valueOf(accent));
         getWindow().setStatusBarColor(background);
         getWindow().setNavigationBarColor(background);
+        updateStatusBarScrim(background);
         androidx.core.view.WindowInsetsControllerCompat bars =
                 androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         bars.setAppearanceLightStatusBars(!night);
@@ -500,6 +509,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
             androidx.core.graphics.Insets ime = insets.getInsets(
                     androidx.core.view.WindowInsetsCompat.Type.ime());
             statusBarInset = status.top;
+            updateStatusBarScrimHeight();
             navigationBarInset = navigation.bottom;
             imeInset = ime.bottom;
             rootView.setPadding(status.left, statusBarInset, status.right,
@@ -507,6 +517,19 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
             return insets;
         });
         androidx.core.view.ViewCompat.requestApplyInsets(rootView);
+    }
+
+    private void updateStatusBarScrim(int color) {
+        if (statusBarScrim != null) statusBarScrim.setBackgroundColor(color);
+    }
+
+    private void updateStatusBarScrimHeight() {
+        if (statusBarScrim == null) return;
+        ViewGroup.LayoutParams params = statusBarScrim.getLayoutParams();
+        if (params != null && params.height != statusBarInset) {
+            params.height = statusBarInset;
+            statusBarScrim.setLayoutParams(params);
+        }
     }
 
     // ------------------- SPLIT WEBVIEW HANDLING -------------------
@@ -849,6 +872,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
                 // With edge-to-edge enforced on newer Android versions, the
                 // status bar is transparent and shows the root view behind it.
                 if (rootView != null) rootView.setBackgroundColor(parsed);
+                updateStatusBarScrim(parsed);
                 getWindow().setStatusBarColor(parsed);
                 androidx.core.view.WindowInsetsControllerCompat bars =
                         androidx.core.view.WindowCompat.getInsetsController(
