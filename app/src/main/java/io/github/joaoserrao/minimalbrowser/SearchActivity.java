@@ -383,24 +383,25 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     private void hideTopBarOnScroll() {
         if (topBar == null || isTopBarHidden || imeInset > 0 || isResizing) return;
+        isTopBarHidden = true;
         topBar.animate().cancel();
         int offset = topBar.getHeight() + dpToPx(20);
         topBar.animate().translationY(offset).alpha(0f).setDuration(180)
                 .withEndAction(() -> {
-                    topBar.setVisibility(View.GONE);
-                    isTopBarHidden = true;
+                    if (isTopBarHidden) topBar.setVisibility(View.GONE);
                 }).start();
     }
 
     private void showTopBarOnScroll() {
         if (topBar == null) return;
         if (!isTopBarHidden && topBar.getVisibility() == View.VISIBLE) return;
+        isTopBarHidden = false;
         topBar.animate().cancel();
+        int offset = Math.max(topBar.getHeight(), dpToPx(64)) + dpToPx(20);
         topBar.setVisibility(View.VISIBLE);
-        topBar.setTranslationY(topBar.getHeight() + dpToPx(20));
+        topBar.setTranslationY(offset);
         topBar.setAlpha(0f);
-        topBar.animate().translationY(0f).alpha(1f).setDuration(180)
-                .withEndAction(() -> isTopBarHidden = false).start();
+        topBar.animate().translationY(0f).alpha(1f).setDuration(180).start();
     }
 
     /** A left-to-right swipe across the search bar triggers Back. */
