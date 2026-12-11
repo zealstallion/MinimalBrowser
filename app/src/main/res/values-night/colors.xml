@@ -7,6 +7,6 @@
     <color name="accent">#FFFFFF</color>
     <color name="white">#FFFFFFFF</color>
     <color name="black">#FF000000</color>
-    <color name="icon_background">#FF19192F</color>
+    <color name="icon_background">#FF242424</color>
     <color name="icon_foreground">#FFFFFFFF</color>
 </resources>
