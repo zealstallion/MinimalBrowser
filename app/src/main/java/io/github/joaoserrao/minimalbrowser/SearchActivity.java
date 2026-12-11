@@ -832,13 +832,24 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
             if (!color.matches("#[0-9a-fA-F]{6}")) return;
             try {
                 int parsed = android.graphics.Color.parseColor(color);
+                double luminance = (0.299 * android.graphics.Color.red(parsed)
+                        + 0.587 * android.graphics.Color.green(parsed)
+                        + 0.114 * android.graphics.Color.blue(parsed));
+
+                // On Android 13+, WebView algorithmic darkening changes the
+                // rendered page after CSS is computed. A light CSS background
+                // can therefore be displayed dark while JavaScript still
+                // reports white. Native dark-theme pages already report a
+                // dark background and are left untouched.
+                if (isNightMode() && luminance > 150) {
+                    parsed = android.graphics.Color.rgb(18, 18, 18);
+                    luminance = 18;
+                }
+
                 // With edge-to-edge enforced on newer Android versions, the
                 // status bar is transparent and shows the root view behind it.
                 if (rootView != null) rootView.setBackgroundColor(parsed);
                 getWindow().setStatusBarColor(parsed);
-                double luminance = (0.299 * android.graphics.Color.red(parsed)
-                        + 0.587 * android.graphics.Color.green(parsed)
-                        + 0.114 * android.graphics.Color.blue(parsed));
                 androidx.core.view.WindowInsetsControllerCompat bars =
                         androidx.core.view.WindowCompat.getInsetsController(
                                 getWindow(), getWindow().getDecorView());
