@@ -17,11 +17,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.joaoserrao.minimalbrowser"
+        applicationId = "com.zest.simplebrowser"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -39,8 +39,6 @@ android {
 
     buildTypes {
         release {
-            // Sign with the release key when keystore.properties is present;
-            // otherwise the APK builds unsigned (e.g. on a fresh clone).
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -59,8 +57,6 @@ android {
 dependencies {
     implementation(libs.appcompat)
     implementation(libs.material)
-    // androidx.browser was declared twice (hardcoded 1.5.0 and libs.browser
-    // 1.9.0) and never used; dropped. Add it back if CustomTabs are needed.
     implementation(libs.core)
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
