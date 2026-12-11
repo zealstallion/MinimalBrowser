@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Minimal Browser</string>
+    <string name="app_name">Simple Browser</string>
     <string name="search_the_web">Search the web</string>
     <string name="search">Search</string>
     <string name="search_hint">Search or enter address</string>
@@ -11,7 +11,7 @@
     <string name="settings">Settings</string>
     <string name="default_search_engine">Default search engine</string>
     <string name="homepage_settings">Homepage</string>
-    <string name="homepage_settings_message">Enter a URL for the Home button. Leave it blank to use the built-in Minimal Browser start page.</string>
+    <string name="homepage_settings_message">Enter a URL for the Home button. Leave it blank to use the built-in Simple Browser start page.</string>
     <string name="invalid_homepage">Enter a valid website address.</string>
     <string name="reset">Reset</string>
     <string name="homepage_reset">Built-in start page restored.</string>
