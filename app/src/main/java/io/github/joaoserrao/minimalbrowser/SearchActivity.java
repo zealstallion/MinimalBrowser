@@ -810,21 +810,30 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     }
 
     private void updateStatusBarFromPage(WebView view) {
+        // Prefer the site's explicit browser-chrome color, then fall back to
+        // the actual document backgrounds. Canvas normalizes CSS color syntax
+        // (hex, rgb(), hsl(), named colors) to a consistent six-digit value.
         String script = "(function(){try{"
                 + "var m=document.querySelector('meta[name=theme-color]');"
-                + "var c=m&&m.content?m.content:getComputedStyle(document.body).backgroundColor;"
-                + "if(!c||c==='rgba(0, 0, 0, 0)')c=getComputedStyle(document.documentElement).backgroundColor;"
-                + "if(/^#[0-9a-f]{6}$/i.test(c))return c;"
-                + "var a=c.match(/\\d+/g);"
-                + "if(!a||a.length<3)return '';"
-                + "return '#'+a.slice(0,3).map(function(v){return ('0'+parseInt(v,10).toString(16)).slice(-2);}).join('');"
-                + "}catch(e){return '';}})();";
+                + "var candidates=[m&&m.content,getComputedStyle(document.body).backgroundColor,"
+                + "getComputedStyle(document.documentElement).backgroundColor];"
+                + "var canvas=document.createElement('canvas');var ctx=canvas.getContext('2d');"
+                + "for(var i=0;i<candidates.length;i++){var c=candidates[i];if(!c)continue;"
+                + "ctx.fillStyle='#000000';ctx.fillStyle=c;var n=ctx.fillStyle;"
+                + "if(/^#[0-9a-f]{3}$/i.test(n))n='#'+n[1]+n[1]+n[2]+n[2]+n[3]+n[3];"
+                + "if(/^#[0-9a-f]{6}$/i.test(n))return n;"
+                + "var a=n.match(/\\d+/g);if(a&&a.length>=3)return '#'+a.slice(0,3).map(function(v){"
+                + "return ('0'+parseInt(v,10).toString(16)).slice(-2);}).join('');}"
+                + "return ''; }catch(e){return '';}})();";
         view.evaluateJavascript(script, value -> {
             if (view != activeWebView || value == null) return;
             String color = value.replace("\\", "").replace("\"", "").trim();
             if (!color.matches("#[0-9a-fA-F]{6}")) return;
             try {
                 int parsed = android.graphics.Color.parseColor(color);
+                // With edge-to-edge enforced on newer Android versions, the
+                // status bar is transparent and shows the root view behind it.
+                if (rootView != null) rootView.setBackgroundColor(parsed);
                 getWindow().setStatusBarColor(parsed);
                 double luminance = (0.299 * android.graphics.Color.red(parsed)
                         + 0.587 * android.graphics.Color.green(parsed)
@@ -834,7 +843,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
                                 getWindow(), getWindow().getDecorView());
                 bars.setAppearanceLightStatusBars(luminance > 150);
             } catch (IllegalArgumentException ignored) {
-                // Keep the theme-derived status bar color if the page value is invalid.
+                // Keep the last valid page-derived status bar color.
             }
         });
     }
