@@ -2,6 +2,7 @@ package io.github.joaoserrao.minimalbrowser;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.os.Build;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.net.Uri;
@@ -39,6 +40,9 @@ public class WebViewHolder {
 
         /** The given view navigated to a new URL. */
         void onUrlChanged(WebView view, String url);
+
+        /** The active page supplied its document title. */
+        void onTitleChanged(WebView view, String title);
 
         /** The given view finished loading a page. */
         void onPageLoaded(WebView view, String url);
@@ -111,17 +115,34 @@ public class WebViewHolder {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    /** Update WebView dark rendering when the app's day/night configuration changes. */
+    public static void applyTheme(WebView webView, boolean dark) {
+        if (webView == null) return;
+        WebSettings settings = webView.getSettings();
+        if (Build.VERSION.SDK_INT >= 33) {
+            // WebView follows the app's light/dark theme and uses the page's
+            // prefers-color-scheme support, with algorithmic darkening as fallback.
+            settings.setAlgorithmicDarkeningAllowed(true);
+        } else if (Build.VERSION.SDK_INT >= 29) {
+            settings.setForceDark(dark
+                    ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
+        }
+        webView.invalidate();
+    }
+
     public static void applySettings(Activity activity, WebView wv, Host host) {
         WebSettings settings = wv.getSettings();
         // A real Chrome-mobile UA (no "wv"/"MinimalBrowser" token). Presenting
         // as a plain WebView made ad networks serve more/heavier ads, so this
         // stays a normal-browser string.
-        settings.setUserAgentString(
-                "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 "
-                        + "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+        applyDesktopMode(wv, activity.getSharedPreferences(SettingsActivity.PREFS_NAME, Activity.MODE_PRIVATE)
+                .getBoolean(SettingsActivity.KEY_DESKTOP_MODE, false));
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setLoadsImagesAutomatically(true);
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         // Leave multiple-window support OFF. With it on, ad scripts' window.open
@@ -138,6 +159,23 @@ public class WebViewHolder {
         wv.setWebChromeClient(createChromeClient(activity, host));
         wv.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength)
                 -> openExternally(activity, url));
+    }
+
+    /** Apply the persistent desktop-site preference to an existing WebView. */
+    public static void applyDesktopMode(WebView webView, boolean enabled) {
+        if (webView == null) return;
+        WebSettings settings = webView.getSettings();
+        if (enabled) {
+            settings.setUserAgentString("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+            settings.setUseWideViewPort(true);
+            settings.setLoadWithOverviewMode(true);
+        } else {
+            settings.setUserAgentString("Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 "
+                    + "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+            settings.setUseWideViewPort(false);
+            settings.setLoadWithOverviewMode(false);
+        }
     }
 
     private static WebViewClient createWebViewClient(Activity activity, Host host) {
@@ -273,6 +311,11 @@ public class WebViewHolder {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 if (host != null) host.onProgress(view, newProgress);
+            }
+
+            @Override
+            public void onReceivedTitle(WebView view, String title) {
+                if (host != null && title != null) host.onTitleChanged(view, title);
             }
 
             @Override

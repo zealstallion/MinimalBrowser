@@ -1,20 +1,20 @@
 package io.github.joaoserrao.minimalbrowser;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
+import android.view.MenuItem;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.ValueCallback;
@@ -25,6 +25,9 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.PopupMenu;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
@@ -34,29 +37,23 @@ import androidx.appcompat.app.AppCompatActivity;
 
 public class SearchActivity extends AppCompatActivity implements WebViewHolder.Host {
 
-    private static final String HOME_URL = "https://duckduckgo.com/?kp=-2&ka=-1";
-    private static final String SEARCH_URL = "https://duckduckgo.com/?q=%s&kp=-2&ka=-1";
+    private static SearchActivity currentInstance;
+
+    private static final String NTP_BASE_URL = "https://minimal.browser/";
+
     private static final String SECONDARY_HOME_URL = "https://claude.ai/";
 
     private static final String EXTRA_FROM_WIDGET = "fromWidget";
     private static final int DOUBLE_TAP_MS = 300;
-    private static final long ANIM_MS = 250;
     private static final float MIN_PANE_FRACTION = 0.1f;
-
-    /**
-     * Fallback height, in dp, of DuckDuckGo's search box, used only when it
-     * cannot be measured from the page. Should sit just below the search box
-     * and above the type tabs.
-     */
-    private static final int DDG_SEARCHBOX_SKIP_DP = 96;
 
     private WebView mainWebView;
     private WebView secondaryWebView;
     private WebView activeWebView;
 
     private EditText searchInput;
-    private ImageButton toggleSearchButton;
     private LinearLayout searchContainer;
+    private LinearLayout topBar;
     private ProgressBar progressBar;
     private FrameLayout webArea;
     private FrameLayout leftContainer;
@@ -87,42 +84,60 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     private float savedRightWeight = 0.5f;
 
     private View rootView;
-    private ViewTreeObserver.OnGlobalLayoutListener keyboardListener;
-    private int lastKeyboardInset = -1;
+    private View statusBarScrim;
+    private int statusBarInset;
+    private int navigationBarInset;
+    private int imeInset;
 
     private GestureDetector searchSwipeDetector;
+    private boolean isNtp = false;
+    private boolean isTopBarHidden = false;
+    private boolean desktopModeEnabled = false;
+    // Ignore WebView scroll changes caused by page load, focus, scripts, or
+    // the DuckDuckGo search-box floor. Only direct touch scrolling moves chrome.
+    private boolean webViewTouchActive = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        currentInstance = this;
 
         // The resize mode is declared in the manifest; setting it here as well
         // used the deprecated SOFT_INPUT_ADJUST_RESIZE constant for no gain.
         setContentView(R.layout.activity_search);
 
         bindViews();
-        SystemUi.hideBars(this);
-        applyKeyboardResizeWorkaround();
+        desktopModeEnabled = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(SettingsActivity.KEY_DESKTOP_MODE, false);
+        applyThemeColors();
+        SystemUi.showBars(this);
+        applyWindowInsets();
 
         mainWebView = WebViewHolder.create(this, this);
+        WebViewHolder.applyTheme(mainWebView, isNightMode());
         attachWebView(leftContainer, mainWebView);
         activeWebView = mainWebView;
         setupWebViewTouchListener(mainWebView);
-        mainWebView.loadUrl(HOME_URL);
+        if (!handleIncomingUrl(getIntent())) loadHomePage();
 
         setupSearch();
-        setupSearchBarToggle();
         setupSplitControls();
         setupBackHandling();
 
-        handleWidgetLaunch(getIntent());
     }
 
     private void bindViews() {
         rootView = findViewById(R.id.root_layout);
+        statusBarScrim = new View(this);
+        statusBarScrim.setClickable(false);
+        statusBarScrim.setFocusable(false);
+        statusBarScrim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        android.widget.FrameLayout.LayoutParams statusParams = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, android.view.Gravity.TOP);
+        ((ViewGroup) getWindow().getDecorView()).addView(statusBarScrim, statusParams);
         searchInput = findViewById(R.id.search_input);
         searchContainer = findViewById(R.id.searchContainer);
-        toggleSearchButton = findViewById(R.id.toggle_search_button);
+        topBar = findViewById(R.id.top_bar);
         progressBar = findViewById(R.id.progress_bar);
         webArea = findViewById(R.id.web_area);
         splitContainer = findViewById(R.id.web_split_container);
@@ -138,23 +153,77 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleWidgetLaunch(intent);
+        hideKeyboard();
+        handleIncomingUrl(intent);
     }
 
-    private void handleWidgetLaunch(Intent intent) {
-        if (intent == null || !intent.getBooleanExtra(EXTRA_FROM_WIDGET, false)) return;
+    /**
+     * Opens incoming HTTP(S) links in the existing WebView. This supports
+     * Android ACTION_VIEW intents from other apps and subsequent links delivered
+     * to this singleTop activity without resetting the current browsing session.
+     */
+    private boolean handleIncomingUrl(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return false;
 
-        setSearchBarVisible(true, false);
-        focusSearchInput();
+        Uri uri = intent.getData();
+        if (uri == null) return false;
+
+        String scheme = uri.getScheme();
+        if (!("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+            return false;
+        }
+
+        if (activeWebView == null) return false;
+        isNtp = false;
+        activeWebView.loadUrl(uri.toString());
+        return true;
+    }
+
+    /** Re-apply resource-backed chrome colors when Android switches day/night mode. */
+    private void applyThemeColors() {
+        int background = getResources().getColor(R.color.background, getTheme());
+        int onTopBar = getResources().getColor(R.color.on_top_bar, getTheme());
+        int hint = getResources().getColor(R.color.hint, getTheme());
+        int accent = getResources().getColor(R.color.accent, getTheme());
+        boolean night = isNightMode();
+
+        if (rootView != null) rootView.setBackgroundColor(background);
+        View pill = findViewById(R.id.top_bar);
+        if (pill != null) {
+            GradientDrawable pillBackground = new GradientDrawable();
+            pillBackground.setShape(GradientDrawable.RECTANGLE);
+            pillBackground.setColor(getResources().getColor(R.color.top_bar, getTheme()));
+            pillBackground.setCornerRadius(dpToPx(32));
+            pillBackground.setStroke(dpToPx(1), night ? 0x33FFFFFF : 0x1F000000);
+            pill.setBackground(pillBackground);
+        }
+        ImageButton homeButton = findViewById(R.id.home_button);
+        ImageButton closeButton = findViewById(R.id.toggle_split_button);
+        ImageButton refreshButton = findViewById(R.id.refresh_button);
+        if (homeButton != null) homeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
+        if (closeButton != null) closeButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
+        if (refreshButton != null) refreshButton.setImageTintList(android.content.res.ColorStateList.valueOf(onTopBar));
+        TextView menuButton = findViewById(R.id.page_menu_button);
+        if (menuButton != null) menuButton.setTextColor(onTopBar);
+        if (searchInput != null) {
+            searchInput.setTextColor(onTopBar);
+            searchInput.setHintTextColor(hint);
+        }
+        if (progressBar != null) progressBar.setProgressTintList(
+                android.content.res.ColorStateList.valueOf(accent));
+        getWindow().setStatusBarColor(background);
+        getWindow().setNavigationBarColor(background);
+        updateStatusBarScrim(background);
+        androidx.core.view.WindowInsetsControllerCompat bars =
+                androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(!night);
+        bars.setAppearanceLightNavigationBars(!night);
     }
 
     // ------------------- SEARCH -------------------
 
     private void setupSearch() {
-        ImageButton searchButton = findViewById(R.id.search_button);
         ImageButton homeButton = findViewById(R.id.home_button);
-
-        searchButton.setOnClickListener(v -> performSearch());
 
         searchInput.setOnEditorActionListener((v, actionId, event) -> {
             // Without this guard the listener also fires for
@@ -172,14 +241,170 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         homeButton.setOnClickListener(v -> {
             searchInput.setText("");
             hideKeyboard();
-            if (activeWebView != null) activeWebView.loadUrl(HOME_URL);
+            loadHomePage();
+        });
+        homeButton.setOnLongClickListener(v -> {
+            hideKeyboard();
+            startActivity(new Intent(this, SettingsActivity.class));
+            return true;
+        });
+
+        ImageButton refreshButton = findViewById(R.id.refresh_button);
+        refreshButton.setOnClickListener(v -> {
+            hideKeyboard();
+            if (activeWebView != null) activeWebView.reload();
+        });
+
+        TextView menuButton = findViewById(R.id.page_menu_button);
+        menuButton.setOnClickListener(v -> {
+            hideKeyboard();
+            showPageMenu(menuButton);
         });
 
         setupSearchBarSwipe();
     }
 
+    private void showPageMenu(View anchor) {
+        if (activeWebView == null) return;
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add("Share page").setOnMenuItemClickListener(item -> {
+            shareText(activeWebView.getUrl(), "Share page");
+            return true;
+        });
+        menu.getMenu().add("Copy page link").setOnMenuItemClickListener(item -> {
+            copyText(activeWebView.getUrl(), "Page link copied");
+            return true;
+        });
+        menu.getMenu().add("Open in browser").setOnMenuItemClickListener(item -> {
+            openInExternalBrowser(activeWebView.getUrl());
+            return true;
+        });
+        menu.getMenu().add("Find in page").setOnMenuItemClickListener(item -> {
+            showFindDialog();
+            return true;
+        });
+        menu.getMenu().add("Reload").setOnMenuItemClickListener(item -> {
+            activeWebView.reload();
+            return true;
+        });
+        menu.show();
+    }
+
+    private void showFindDialog() {
+        if (activeWebView == null) return;
+        EditText query = new EditText(this);
+        query.setSingleLine(true);
+        query.setHint("Find on this page");
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Find in page")
+                .setView(query)
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> {
+                    if (activeWebView != null) activeWebView.clearMatches();
+                })
+                .setPositiveButton("Find", (dialog, which) -> {
+                    String text = query.getText().toString().trim();
+                    if (!text.isEmpty() && activeWebView != null) {
+                        activeWebView.findAllAsync(text);
+                    }
+                })
+                .show();
+    }
+
+    private void showLinkMenu(WebView webView, String url) {
+        PopupMenu menu = new PopupMenu(this, webView);
+        menu.getMenu().add("Open link").setOnMenuItemClickListener(item -> {
+            webView.loadUrl(url);
+            return true;
+        });
+        menu.getMenu().add("Open in browser").setOnMenuItemClickListener(item -> {
+            openInExternalBrowser(url);
+            return true;
+        });
+        menu.getMenu().add("Copy link address").setOnMenuItemClickListener(item -> {
+            copyText(url, "Link copied");
+            return true;
+        });
+        menu.getMenu().add("Share link").setOnMenuItemClickListener(item -> {
+            shareText(url, "Share link");
+            return true;
+        });
+        menu.show();
+    }
+
+    private void copyText(String value, String message) {
+        if (value == null || value.trim().isEmpty()) return;
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText("URL", value));
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void shareText(String value, String chooserTitle) {
+        if (value == null || value.trim().isEmpty()) return;
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TEXT, value);
+        startActivity(Intent.createChooser(intent, chooserTitle));
+    }
+
+    private void openInExternalBrowser(String url) {
+        if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) return;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void loadHomePage() {
+        if (activeWebView == null) return;
+        loadNtp();
+    }
+
+    private void loadNtp() {
+        if (activeWebView == null) return;
+        isNtp = true;
+        String background = isNightMode() ? "#000000" : "#FFFFFF";
+        String foreground = isNightMode() ? "#FFFFFF" : "#000000";
+        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<meta name='color-scheme' content='light dark'><style>"
+                + "html,body{margin:0;width:100%;height:100%;background:" + background + ";color:" + foreground + ";}"
+                + "body{display:flex;align-items:center;justify-content:center;font-family:Roboto,'Arial',sans-serif;}"
+                + "main{font-size:24px;font-weight:500;letter-spacing:-.4px;}</style></head>"
+                + "<body><main>Simple Browser</main></body></html>";
+        searchInput.setText("");
+        activeWebView.loadDataWithBaseURL(NTP_BASE_URL, html, "text/html", "UTF-8", null);
+    }
+
+    private boolean isNightMode() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     private int dpToPx(int dp) {
         return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    /**
+     * Move the address pill in lockstep with page scrolling. No delayed
+     * animation or fading: the pill remains fully opaque and follows the
+     * user's finger until it is completely outside the viewport.
+     */
+    private void moveTopBarWithScroll(int deltaY) {
+        if (topBar == null || imeInset > 0 || isResizing || deltaY == 0) return;
+        float limit = Math.max(topBar.getHeight(), dpToPx(64)) + dpToPx(24);
+        float next = Math.max(0f, Math.min(limit, topBar.getTranslationY() + deltaY));
+        topBar.setTranslationY(next);
+        isTopBarHidden = next >= limit;
+    }
+
+    private void showTopBarOnScroll() {
+        if (topBar == null) return;
+        isTopBarHidden = false;
+        topBar.setVisibility(View.VISIBLE);
+        topBar.setAlpha(1f);
+        topBar.setTranslationY(0f);
     }
 
     /** A left-to-right swipe across the search bar triggers Back. */
@@ -220,89 +445,31 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         if (url == null) {
             // Uri.encode, not a manual space swap: a query containing &, #, + or
             // % used to produce a broken or truncated URL.
-            url = String.format(SEARCH_URL, Uri.encode(input));
+            url = buildSearchUrl(input);
         }
         activeWebView.loadUrl(url);
     }
 
-    // ------------------- SEARCH BAR TOGGLE -------------------
-
-    private void setupSearchBarToggle() {
-        toggleSearchButton.setOnClickListener(v ->
-                setSearchBarVisible(searchContainer.getVisibility() != View.VISIBLE, true));
-    }
-
-    private void setSearchBarVisible(boolean visible, boolean animate) {
-        boolean alreadyVisible = searchContainer.getVisibility() == View.VISIBLE;
-        if (visible == alreadyVisible && searchContainer.getLayoutParams().height
-                == ViewGroup.LayoutParams.WRAP_CONTENT) {
-            if (visible) focusSearchInput();
-            return;
-        }
-
-        toggleSearchButton.setImageResource(
-                visible ? R.drawable.ic_arrow_up : R.drawable.ic_arrow_down);
-
-        if (!animate) {
-            setSearchBarHeight(visible ? ViewGroup.LayoutParams.WRAP_CONTENT : 0);
-            searchContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
-            if (visible) focusSearchInput();
-            return;
-        }
-
-        if (visible) {
-            searchContainer.setVisibility(View.VISIBLE);
-            animateSearchBar(0, measureSearchBarHeight(), true);
-            focusSearchInput();
-        } else {
-            hideKeyboard();
-            animateSearchBar(searchContainer.getHeight(), 0, false);
+    private String buildSearchUrl(String query) {
+        String encoded = Uri.encode(query);
+        String engine = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
+                .getString(SettingsActivity.KEY_SEARCH_ENGINE, "duckduckgo");
+        switch (engine) {
+            case "google":
+                return "https://www.google.com/search?q=" + encoded;
+            case "bing":
+                return "https://www.bing.com/search?q=" + encoded;
+            case "brave":
+                return "https://search.brave.com/search?q=" + encoded;
+            case "startpage":
+                return "https://www.startpage.com/sp/search?query=" + encoded;
+            case "duckduckgo":
+            default:
+                return "https://duckduckgo.com/?q=" + encoded + "&kp=-2&ka=-1";
         }
     }
 
-    /**
-     * The old code animated to a hardcoded 48dp, which ignored the container's
-     * 8dp padding and clipped the field, and it left the height pinned to that
-     * pixel value forever instead of restoring WRAP_CONTENT.
-     */
-    private int measureSearchBarHeight() {
-        int width = ((View) searchContainer.getParent()).getWidth();
-        searchContainer.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        return searchContainer.getMeasuredHeight();
-    }
-
-    private void animateSearchBar(int from, int to, boolean showing) {
-        ValueAnimator animator = ValueAnimator.ofInt(from, to);
-        animator.setDuration(ANIM_MS);
-        animator.addUpdateListener(a -> setSearchBarHeight((int) a.getAnimatedValue()));
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                if (showing) {
-                    setSearchBarHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
-                } else {
-                    searchContainer.setVisibility(View.GONE);
-                }
-            }
-        });
-        animator.start();
-    }
-
-    private void setSearchBarHeight(int height) {
-        ViewGroup.LayoutParams lp = searchContainer.getLayoutParams();
-        lp.height = height;
-        searchContainer.setLayoutParams(lp);
-    }
-
-    private void focusSearchInput() {
-        searchInput.post(() -> {
-            searchInput.requestFocus();
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) imm.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
-        });
-    }
+    // The address field remains visible; tapping it opens the keyboard.
 
     // ------------------- KEYBOARD HANDLING -------------------
 
@@ -330,28 +497,39 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         }
     }
 
-    /**
-     * Immersive mode and adjustResize do not cooperate, so the keyboard height
-     * is applied as bottom padding by hand.
-     *
-     * The listener is now retained so it can be unregistered, and padding is
-     * only written when the value actually changes — setting it unconditionally
-     * from inside a layout pass re-triggers layout.
-     */
-    private void applyKeyboardResizeWorkaround() {
-        keyboardListener = () -> {
-            Rect r = new Rect();
-            rootView.getWindowVisibleDisplayFrame(r);
-            int screenHeight = rootView.getRootView().getHeight();
-            int keypadHeight = screenHeight - r.bottom;
-            int inset = (keypadHeight > screenHeight * 0.15) ? keypadHeight : 0;
+    /** Apply status, navigation and keyboard insets explicitly in edge-to-edge mode. */
+    private void applyWindowInsets() {
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootView, (view, insets) -> {
+            androidx.core.graphics.Insets status = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.statusBars()
+                            | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            androidx.core.graphics.Insets navigation = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.navigationBars());
+            androidx.core.graphics.Insets ime = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.ime());
+            statusBarInset = status.top;
+            updateStatusBarScrimHeight();
+            navigationBarInset = navigation.bottom;
+            imeInset = ime.bottom;
+            rootView.setPadding(status.left, statusBarInset, status.right,
+                    Math.max(navigationBarInset, imeInset));
+            return insets;
+        });
+        androidx.core.view.ViewCompat.requestApplyInsets(rootView);
+    }
 
-            if (inset != lastKeyboardInset) {
-                lastKeyboardInset = inset;
-                rootView.setPadding(0, 0, 0, inset);
-            }
-        };
-        rootView.getViewTreeObserver().addOnGlobalLayoutListener(keyboardListener);
+    private void updateStatusBarScrim(int color) {
+        if (statusBarScrim != null) statusBarScrim.setBackgroundColor(color);
+    }
+
+    private void updateStatusBarScrimHeight() {
+        if (statusBarScrim == null) return;
+        ViewGroup.LayoutParams params = statusBarScrim.getLayoutParams();
+        if (params != null && params.height != statusBarInset) {
+            params.height = statusBarInset;
+            statusBarScrim.setLayoutParams(params);
+        }
     }
 
     // ------------------- SPLIT WEBVIEW HANDLING -------------------
@@ -361,26 +539,9 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
         toggleSplitButton.setOnClickListener(v -> {
             hideKeyboard();
-            toggleSplit();
+            finishAndRemoveTask();
         });
-
-        toggleSplitButton.setOnLongClickListener(v -> {
-            hideKeyboard();
-            if (!isSplit) {
-                // Closed -> open the second pane on Claude, replacing whatever
-                // it last showed, and focus it.
-                ensureSecondaryWebView();
-                openSplit();
-                secondaryWebView.loadUrl(SECONDARY_HOME_URL);
-                activeWebView = secondaryWebView;
-                lastClickedWebView = secondaryWebView;
-                refreshOmnibox();
-            } else {
-                // Already open -> swap the two panes.
-                swapWebViews();
-            }
-            return true;
-        });
+        toggleSplitButton.setOnLongClickListener(null);
     }
 
     private void toggleSplit() {
@@ -441,6 +602,7 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         if (secondaryWebView != null) return;
 
         secondaryWebView = WebViewHolder.create(this, this);
+        WebViewHolder.applyTheme(secondaryWebView, isNightMode());
         setupWebViewTouchListener(secondaryWebView);
         secondaryWebView.loadUrl(SECONDARY_HOME_URL);
         savedLeftWeight = 0.5f;
@@ -449,7 +611,49 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     @SuppressLint("ClickableViewAccessibility")
     private void setupWebViewTouchListener(WebView webView) {
+        // WebView may otherwise suppress its own long-click callback on some devices.
+        webView.setLongClickable(true);
+        webView.setHapticFeedbackEnabled(true);
+        webView.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+            // WebView also reports automatic scrolls (for example, DDG's
+            // duplicate-search-box offset). Those must never move the pill.
+            if (!webViewTouchActive) return;
+            // DuckDuckGo results use a non-zero scroll floor to keep their
+            // duplicate search box out of view. Treat that floor as the
+            // visual top of the page, so pull-to-top gestures never hide chrome.
+            int pageTop = v instanceof FloorWebView
+                    ? ((FloorWebView) v).getScrollFloor() : 0;
+            if (scrollY <= pageTop + dpToPx(2)) {
+                showTopBarOnScroll();
+            } else {
+                // Positive delta scrolls down the document and moves the pill
+                // out; negative delta brings it back by the same distance.
+                moveTopBarWithScroll(scrollY - oldScrollY);
+            }
+        });
+        webView.setOnLongClickListener(v -> {
+            WebView.HitTestResult hit = webView.getHitTestResult();
+            if (hit == null) return false;
+            int type = hit.getType();
+            String link = hit.getExtra();
+            if (link == null || (type != WebView.HitTestResult.SRC_ANCHOR_TYPE
+                    && type != WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)) {
+                return false;
+            }
+            showLinkMenu(webView, link);
+            return true;
+        });
         webView.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                case MotionEvent.ACTION_MOVE:
+                    webViewTouchActive = true;
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    webViewTouchActive = false;
+                    break;
+            }
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 if (activeWebView != webView) {
                     activeWebView = webView;
@@ -607,63 +811,75 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     @Override
     public void onUrlChanged(WebView view, String url) {
         updateOmnibox(view, url);
+        if (view == activeWebView) {
+            isNtp = url != null && url.startsWith(NTP_BASE_URL);
+        }
+    }
+
+    @Override
+    public void onTitleChanged(WebView view, String title) {
     }
 
     @Override
     public void onPageLoaded(WebView view, String url) {
+        if (view == activeWebView) updateStatusBarFromPage(view);
         if (!(view instanceof FloorWebView)) return;
         FloorWebView floorView = (FloorWebView) view;
 
-        // Only actual results pages (those carrying a ?q=) get a floor; the
-        // DuckDuckGo homepage and its settings pages are left untouched.
-        if (UrlUtil.isDuckDuckGo(url) && UrlUtil.queryParam(url, "q") != null) {
-            // Applied on every matching load rather than once per search: their
-            // ?q= redirect means the first finished page is not the results
-            // page, and a one-shot scroll was consumed by it.
-            applyDuckDuckGoFloor(floorView, 0);
-        } else {
-            floorView.clearScrollFloor();
-        }
+        // Do not impose a synthetic scroll offset on search results. A floor
+        // hides real page content (including the first result heading) on
+        // different viewport sizes and zoom scales.
+        floorView.clearScrollFloor();
     }
 
-    /**
-     * Measures the bottom of DuckDuckGo's search box and makes that the page's
-     * effective top, so the type tabs (All / Images / Videos ...) and settings
-     * gear stay visible while the duplicate search box is clamped away.
-     * Retries briefly because results stream in, so the page is often still
-     * short when the load first finishes.
-     */
-    private void applyDuckDuckGoFloor(FloorWebView view, int attempt) {
-        // Target the search INPUT, not the whole header, so the floor sits
-        // above the tabs row rather than below it.
-        String js =
-                "(function(){try{"
-                        + "var el=document.querySelector('#searchbox_input,#search_form_input,input[name=\"q\"]');"
-                        + "if(!el)return -1;"
-                        + "var b=el.getBoundingClientRect().bottom+(window.scrollY||0)+6;"
-                        + "return Math.round(b);"
-                        + "}catch(e){return -1;}})();";
+    private void updateStatusBarFromPage(WebView view) {
+        // Prefer the site's explicit browser-chrome color, then fall back to
+        // the actual document backgrounds. Canvas normalizes CSS color syntax
+        // (hex, rgb(), hsl(), named colors) to a consistent six-digit value.
+        String script = "(function(){try{"
+                + "var m=document.querySelector('meta[name=theme-color]');"
+                + "var candidates=[getComputedStyle(document.body).backgroundColor,"
+                + "getComputedStyle(document.documentElement).backgroundColor,m&&m.content];"
+                + "var canvas=document.createElement('canvas');var ctx=canvas.getContext('2d');"
+                + "for(var i=0;i<candidates.length;i++){var c=candidates[i];if(!c)continue;"
+                + "ctx.fillStyle='#000000';ctx.fillStyle=c;var n=ctx.fillStyle;"
+                + "if(/^rgba\\([^)]*,\\s*0(?:\\.0+)?\\s*\\)$/i.test(n))continue;"
+                + "if(/^#[0-9a-f]{3}$/i.test(n))n='#'+n[1]+n[1]+n[2]+n[2]+n[3]+n[3];"
+                + "if(/^#[0-9a-f]{6}$/i.test(n))return n;"
+                + "var a=n.match(/\\d+/g);if(a&&a.length>=3)return '#'+a.slice(0,3).map(function(v){"
+                + "return ('0'+parseInt(v,10).toString(16)).slice(-2);}).join('');}"
+                + "return ''; }catch(e){return '';}})();";
+        view.evaluateJavascript(script, value -> {
+            if (view != activeWebView || value == null) return;
+            String color = value.replace("\\", "").replace("\"", "").trim();
+            if (!color.matches("#[0-9a-fA-F]{6}")) return;
+            try {
+                int parsed = android.graphics.Color.parseColor(color);
+                double luminance = (0.299 * android.graphics.Color.red(parsed)
+                        + 0.587 * android.graphics.Color.green(parsed)
+                        + 0.114 * android.graphics.Color.blue(parsed));
 
-        view.evaluateJavascript(js, value -> {
-            int cssPx = parseJsInt(value);
-            float density = getResources().getDisplayMetrics().density;
-
-            if (cssPx > 20 && cssPx < 300) {
-                int floorPx = Math.round(cssPx * density);
-                if (view.hasRoomToScroll(floorPx)) {
-                    view.setScrollFloor(floorPx);
-                    return;
+                // On Android 13+, WebView algorithmic darkening changes the
+                // rendered page after CSS is computed. A light CSS background
+                // can therefore be displayed dark while JavaScript still
+                // reports white. Native dark-theme pages already report a
+                // dark background and are left untouched.
+                if (isNightMode() && luminance > 150) {
+                    parsed = android.graphics.Color.rgb(18, 18, 18);
+                    luminance = 18;
                 }
-            }
 
-            if (attempt < 4) {
-                view.postDelayed(() -> applyDuckDuckGoFloor(view, attempt + 1), 200);
-            } else {
-                // Measurement failed. Only fall back to the constant if the
-                // page can actually scroll that far.
-                int fallback = dpToPx(DDG_SEARCHBOX_SKIP_DP);
-                if (view.hasRoomToScroll(fallback)) view.setScrollFloor(fallback);
-                else view.clearScrollFloor();
+                // With edge-to-edge enforced on newer Android versions, the
+                // status bar is transparent and shows the root view behind it.
+                if (rootView != null) rootView.setBackgroundColor(parsed);
+                updateStatusBarScrim(parsed);
+                getWindow().setStatusBarColor(parsed);
+                androidx.core.view.WindowInsetsControllerCompat bars =
+                        androidx.core.view.WindowCompat.getInsetsController(
+                                getWindow(), getWindow().getDecorView());
+                bars.setAppearanceLightStatusBars(luminance > 150);
+            } catch (IllegalArgumentException ignored) {
+                // Keep the last valid page-derived status bar color.
             }
         });
     }
@@ -693,8 +909,11 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
     /** Shows the page URL (or a DuckDuckGo query) unless the user is typing. */
     private void updateOmnibox(WebView view, String url) {
-        if (view != activeWebView || searchInput.hasFocus()) return;
-        searchInput.setText(UrlUtil.displayTextForUrl(url));
+        if (view != activeWebView) return;
+        isNtp = url != null && url.startsWith(NTP_BASE_URL);
+        if (!searchInput.hasFocus()) {
+            searchInput.setText(isNtp ? "" : UrlUtil.displayTextForUrl(url));
+        }
     }
 
     /** Refreshes the address bar to reflect the current active view. */
@@ -718,9 +937,8 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         // Unwind UI state before touching history or leaving the app.
         if (isResizing) {
             exitResizeMode();
-        } else if (searchContainer.getVisibility() == View.VISIBLE
-                && searchInput.hasFocus()) {
-            setSearchBarVisible(false, true);
+        } else if (searchInput.hasFocus()) {
+            hideKeyboard();
         } else if (activeWebView != null && activeWebView.canGoBack()) {
             activeWebView.goBack();
         } else if (isSplit) {
@@ -737,6 +955,23 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         super.onResume();
         if (mainWebView != null) mainWebView.onResume();
         if (isSplit && secondaryWebView != null) secondaryWebView.onResume();
+        boolean desktopNow = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(SettingsActivity.KEY_DESKTOP_MODE, false);
+        if (desktopNow != desktopModeEnabled) {
+            desktopModeEnabled = desktopNow;
+            applyDesktopModeToOpenPages(mainWebView);
+            applyDesktopModeToOpenPages(secondaryWebView);
+        }
+        showTopBarOnScroll();
+    }
+
+    private void applyDesktopModeToOpenPages(WebView webView) {
+        if (webView == null) return;
+        WebViewHolder.applyDesktopMode(webView, desktopModeEnabled);
+        String url = webView.getUrl();
+        if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+            webView.reload();
+        }
     }
 
     @Override
@@ -748,12 +983,20 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
         super.onPause();
     }
 
+    /** Clears the in-memory navigation stacks for every open pane. WebView does not persist these across app launches. */
+    static boolean clearBrowsingHistory() {
+        SearchActivity activity = currentInstance;
+        if (activity == null) return false;
+        boolean hadHistory = (activity.mainWebView != null && activity.mainWebView.canGoBack())
+                || (activity.secondaryWebView != null && activity.secondaryWebView.canGoBack());
+        if (activity.mainWebView != null) activity.mainWebView.clearHistory();
+        if (activity.secondaryWebView != null) activity.secondaryWebView.clearHistory();
+        return hadHistory;
+    }
+
     @Override
     protected void onDestroy() {
-        if (rootView != null && keyboardListener != null) {
-            rootView.getViewTreeObserver().removeOnGlobalLayoutListener(keyboardListener);
-            keyboardListener = null;
-        }
+        if (currentInstance == this) currentInstance = null;
         destroyWebView(mainWebView);
         destroyWebView(secondaryWebView);
         mainWebView = null;
@@ -774,8 +1017,12 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        applyThemeColors();
+        if (mainWebView != null) WebViewHolder.applyTheme(mainWebView, isNightMode());
+        if (secondaryWebView != null) WebViewHolder.applyTheme(secondaryWebView, isNightMode());
         adjustSplitLayoutWithSavedWeights(newConfig.orientation);
-        SystemUi.hideBars(this);
+        SystemUi.showBars(this);
+        if (isNtp) loadNtp();
     }
 
     /**
@@ -786,6 +1033,6 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) SystemUi.hideBars(this);
+        if (hasFocus) SystemUi.showBars(this);
     }
 }

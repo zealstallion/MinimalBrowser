@@ -1,22 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    Adaptive icon foreground: two stacked panes, the app's split-screen view.
-    All artwork sits inside the 72x72 safe zone (18..90 on the 108 canvas) so
-    no launcher mask can clip it.
--->
+<!-- Chromium-inspired monochrome grayscale launcher mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- Top pane (active) -->
-    <path
-        android:fillColor="#3DDC84"
-        android:pathData="M35,25 h38 a5,5 0 0 1 5,5 v12 a5,5 0 0 1 -5,5 h-38 a5,5 0 0 1 -5,-5 v-12 a5,5 0 0 1 5,-5 z" />
-
-    <!-- Bottom pane -->
-    <path
-        android:fillColor="#ECECEC"
-        android:pathData="M35,52 h38 a5,5 0 0 1 5,5 v21 a5,5 0 0 1 -5,5 h-38 a5,5 0 0 1 -5,-5 v-21 a5,5 0 0 1 5,-5 z" />
+    <group android:scaleX="0.76" android:scaleY="0.76" android:pivotX="54" android:pivotY="54">
+        <path android:fillColor="#FF3A3A3A" android:pathData="M56.25,11.06 A43,43 0,0 1,92.31 73.52 L70.93,62.63 A19,19 0,0 0,54.99 35.03 Z"/>
+        <path android:fillColor="#FF777777" android:pathData="M90.06,77.42 A43,43 0,0 1,17.94 77.42 L38.07,64.35 A19,19 0,0 0,69.93 64.35 Z"/>
+        <path android:fillColor="#FFB0B0B0" android:pathData="M15.69,73.52 A43,43 0,0 1,51.75 11.06 L53.01,35.03 A19,19 0,0 0,37.07 62.63 Z"/>
+        <path android:fillColor="#FF555555" android:pathData="M54,35 A19,19 0,1 1,54 73 A19,19 0,1 1,54 35 Z"/>
+    
+    </group>
 </vector>

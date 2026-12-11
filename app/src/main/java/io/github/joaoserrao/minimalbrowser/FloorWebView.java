@@ -33,6 +33,11 @@ public class FloorWebView extends WebView {
         scrollFloor = 0;
     }
 
+    /** Returns the effective visual top of the page. */
+    int getScrollFloor() {
+        return scrollFloor;
+    }
+
     /** True if the content is tall enough to scroll past the given offset. */
     boolean hasRoomToScroll(int px) {
         return computeVerticalScrollRange() > getHeight() + px;

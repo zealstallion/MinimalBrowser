@@ -26,7 +26,7 @@ public class SearchWidget extends AppWidgetProvider {
 
 
             // Make both the text and icon open the app
-            views.setOnClickPendingIntent(R.id.search_button, pendingIntent);
+            views.setOnClickPendingIntent(R.id.search_icon, pendingIntent);
             views.setOnClickPendingIntent(R.id.search_placeholder, pendingIntent);
 
             appWidgetManager.updateAppWidget(appWidgetId, views);
