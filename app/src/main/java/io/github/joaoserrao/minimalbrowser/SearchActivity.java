@@ -842,10 +842,13 @@ public class SearchActivity extends AppCompatActivity implements WebViewHolder.H
 
         view.evaluateJavascript(js, value -> {
             int cssPx = parseJsInt(value);
-            float density = getResources().getDisplayMetrics().density;
+            // JavaScript reports CSS pixels; WebView scroll offsets use
+            // device pixels at the current page scale. Using density alone
+            // can overshoot the tabs and clip the first results heading.
+            float cssToViewPx = getResources().getDisplayMetrics().density * view.getScale();
 
             if (cssPx > 20 && cssPx < 300) {
-                int floorPx = Math.round(cssPx * density);
+                int floorPx = Math.round(cssPx * cssToViewPx);
                 if (view.hasRoomToScroll(floorPx)) {
                     view.setScrollFloor(floorPx);
                     return;
